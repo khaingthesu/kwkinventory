@@ -48,6 +48,8 @@
 .belt-badge { display: inline-flex; flex-wrap: wrap; align-items: center; gap: 10px; }
 .belt-swatch { display: inline-block; width: 88px; height: 18px; flex-shrink: 0; border: 1px solid #a8b4c1; box-shadow: inset 0 0 0 1px #ffffff20; }
 .stock-select { min-width: 125px; }
+.stock-checks { display: inline-flex; gap: 16px; }
+.stock-checks .form-check { margin: 0; }
 .order-quantity { display: inline-grid; place-items: center; min-width: 38px; padding: 6px 10px; border-radius: 10px; background: #dceaff; color: #174ca8; font-weight: 700; }
 .order-students { list-style: none; margin: 0; padding: 0; font-size: .9rem; line-height: 1.8; }
 .ordering-empty { padding: 40px 16px; text-align: center; border: 1px dashed #b8cce7; border-radius: 16px; }
@@ -111,3 +113,12 @@ a:focus-visible, button:focus-visible { outline: 3px solid #245fbb; outline-offs
 .unlabelled-table th, .unlabelled-table td { white-space: nowrap; }
 .unlabelled-count { width: 64px; margin: 0 auto; text-align: center; border-radius: 8px; border-color: #b8cce7; padding: 6px 8px; }
 .unlabelled-count:disabled { opacity: .6; }
+/* Number-spinner: count on the left, up/down arrows stacked on the right, one box. */
+.count-stepper { display: inline-flex; align-items: stretch; width: 62px; height: 34px; margin: 0 auto; border: 1px solid #b8cce7; border-radius: 8px; overflow: hidden; background: #fff; }
+.count-stepper .unlabelled-count { flex: 1 1 auto; width: auto; min-width: 0; height: 100%; margin: 0; padding: 0 2px; font-size: .9rem; text-align: center; border: 0; border-radius: 0; box-shadow: none; background: transparent; }
+.count-stepper .unlabelled-count:focus { box-shadow: none; outline: none; }
+.count-arrows { display: flex; flex-direction: column; width: 16px; flex-shrink: 0; border-left: 1px solid #d5e2f2; }
+.count-arrow { flex: 1 1 0; min-height: 0; padding: 0; border: 0; background: #eef4fd; color: #24549a; font-size: .4rem; line-height: 1; display: flex; align-items: center; justify-content: center; cursor: pointer; }
+.count-arrow:first-child { border-bottom: 1px solid #d5e2f2; }
+.count-arrow:hover:not(:disabled) { background: #dce9fb; color: #16345b; }
+.count-arrow:disabled { opacity: .35; cursor: default; }

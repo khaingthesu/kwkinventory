@@ -112,13 +112,16 @@ return (
             ? <BeltBadge belt={getNextBelt(student.currentBelt)} />
             : <span className="text-body-secondary">No next belt defined</span>}</td>
         <td>{getNextBelt(student.currentBelt) ? <>
-            <Form.Select size="sm" className="stock-select" aria-label={`Next belt in stock for ${student.name}`}
-                value={getNextBeltStock(student)} disabled={Boolean(saving[student.id])}
-                onChange={(event) => handleStockChange(student, event.target.value)}>
-                <option value="">Choose?</option>
-                <option value="yes">Yes</option>
-                <option value="no">No</option>
-            </Form.Select>
+            <div className="stock-checks">
+                <Form.Check type="checkbox" id={`stock-yes-${student.id}`} label="Yes"
+                    aria-label={`Next belt in stock for ${student.name}`}
+                    checked={getNextBeltStock(student) === 'yes'} disabled={Boolean(saving[student.id])}
+                    onChange={(event) => handleStockChange(student, event.target.checked ? 'yes' : '')} />
+                <Form.Check type="checkbox" id={`stock-no-${student.id}`} label="No"
+                    aria-label={`Next belt not in stock for ${student.name}`}
+                    checked={getNextBeltStock(student) === 'no'} disabled={Boolean(saving[student.id])}
+                    onChange={(event) => handleStockChange(student, event.target.checked ? 'no' : '')} />
+            </div>
             {saving[student.id] && <small role="status">Saving…</small>}
         </> : <span className="text-body-secondary">—</span>}</td>
         <td><Form.Check type="checkbox" aria-label={`Promotion email sent for ${student.name}`}
