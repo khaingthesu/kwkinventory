@@ -200,3 +200,5 @@ html, body { max-width: 100%; overflow-x: hidden; }
   .count-arrows { width: 20px; }
   .count-arrow { font-size: .5rem; }
 }
+.postpone-note { max-width: 320px; white-space: pre-wrap; word-break: break-word; font-size: .9rem; }
+.receive-roster { max-height: 220px; overflow-y: auto; }

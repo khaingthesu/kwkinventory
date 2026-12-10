@@ -6,9 +6,9 @@ import { db } from '../../firebase.js'
 import { getNextBelt } from '../data/belts.js'
 import { applyInitialBelts, applyInitialBeltSizes, applyNewStudents, students as initialStudents, seedBatches } from '../data/students.js'
 import { buildInventory, initialInventory, inventoryBelts, inventorySizes } from '../data/unlabelledBelts.js'
-import { prepareReceipt } from '../lib/ordering.js'
+import { receiveBeltForStudent, undoReceivedRecord } from '../lib/ordering.js'
 import { changePromotion } from '../lib/promotions.js'
-import { addStudentToRoster, sortStudents, updateNextBeltStock, updateStudentInRoster } from '../lib/roster.js'
+import { addStudentToRoster, clearPostpone, setPostpone, sortStudents, updateNextBeltStock, updateStudentInRoster } from '../lib/roster.js'
 
 const rosterRef = doc(db, 'rosters', 'main')
 const unlabelledRef = doc(db, 'inventory', 'unlabelled')
@@ -131,6 +131,28 @@ await runTransaction(db, async (transaction) => {
 })
 }
 
+// Postpones a student's next-belt order with a note, or edits the note.
+// The hold is sticky until released, so the student stays off the active list.
+async function postponeOrder(id, belt, size, note) {
+const date = new Date().toISOString().slice(0, 10)
+await runTransaction(db, async (transaction) => {
+    const snapshot = await transaction.get(rosterRef)
+    if (!snapshot.exists()) throw new Error('The roster is unavailable. Reload and try again.')
+    const updated = setPostpone(snapshot.data().students, id, belt, size, note, date)
+    transaction.update(rosterRef, { students: updated })
+})
+}
+
+// Releases a postponed student back onto the active ordering list.
+async function releaseOrder(id) {
+await runTransaction(db, async (transaction) => {
+    const snapshot = await transaction.get(rosterRef)
+    if (!snapshot.exists()) throw new Error('The roster is unavailable. Reload and try again.')
+    const updated = clearPostpone(snapshot.data().students, id)
+    transaction.update(rosterRef, { students: updated })
+})
+}
+
 // Decrements a loose belt by one. When studentId is given, also marks that
 // student's next-belt stock "Yes" (belt ready). Both writes share one transaction.
 async function assignUnlabelledBelt(belt, size, studentId) {
@@ -164,14 +186,52 @@ await runTransaction(db, async (transaction) => {
 })
 }
 
-async function markOrderReceived(order, orderedDate, deliveredDate) {
+// Receives one belt for a waiting student: marks their stock "yes" and writes
+// a single-belt history record stamped with today (the day Received was tapped).
+async function receiveBelt(belt, size, studentId) {
+const receivedDate = new Date().toISOString().slice(0, 10)
 const receiptRef = doc(db, 'orders', crypto.randomUUID())
 await runTransaction(db, async (transaction) => {
     const snapshot = await transaction.get(rosterRef)
     if (!snapshot.exists()) throw new Error('The roster is unavailable. Reload and try again.')
-    const receipt = prepareReceipt(snapshot.data().students, order, orderedDate, deliveredDate)
+    const receipt = receiveBeltForStudent(snapshot.data().students, belt, size, studentId, receivedDate)
     transaction.update(rosterRef, { students: receipt.students })
     transaction.set(receiptRef, receipt.record)
+})
+}
+
+// Undoes a received record: deletes the history entry and, when it had set a
+// student's stock to "yes" for their still-current next belt, restores them to
+// the ordering list (stock "no"). Both writes share one transaction.
+async function undoReceived(recordId) {
+const receiptRef = doc(db, 'orders', recordId)
+await runTransaction(db, async (transaction) => {
+    const orderSnap = await transaction.get(receiptRef)
+    if (!orderSnap.exists()) throw new Error('This record was already removed. Refresh the list.')
+    const record = orderSnap.data()
+    const rosterSnap = await transaction.get(rosterRef)
+    if (rosterSnap.exists()) {
+    const updated = undoReceivedRecord(rosterSnap.data().students, record)
+    transaction.update(rosterRef, { students: updated })
+    }
+    transaction.delete(receiptRef)
+})
+}
+
+// Receives one belt into loose stock (a student quit, so it goes to the
+// Unlabelled tab). Bumps that belt/size count by one; no history record and
+// no roster change, so any still-waiting students stay on the order list.
+async function stockReceivedBelt(belt, size) {
+if (!inventoryBelts.includes(belt) || !inventorySizes.includes(Number(size))) {
+    throw new Error('This belt or size is not tracked in the Unlabelled inventory.')
+}
+await runTransaction(db, async (transaction) => {
+    const snapshot = await transaction.get(unlabelledRef)
+    const counts = snapshot.exists() ? { ...snapshot.data().counts } : {}
+    const current = Math.floor(Number(counts[belt]?.[size] ?? 0)) || 0
+    counts[belt] = { ...counts[belt], [size]: current + 1 }
+    if (snapshot.exists()) transaction.update(unlabelledRef, { counts })
+    else transaction.set(unlabelledRef, { counts })
 })
 }
 
@@ -182,7 +242,7 @@ setUnlabelled(null)
 setAttempt((value) => value + 1)
 }}>Retry</Button></Alert>
 if (students === null || unlabelled === null) return <p role="status">Loading students…</p>
-return <Outlet context={{ students, unlabelled, addStudent, updateStudent, removeStudent, saveNextBeltStock, markOrderReceived, savePromotion, saveUnlabelledCount, assignUnlabelledBelt }} />
+return <Outlet context={{ students, unlabelled, addStudent, updateStudent, removeStudent, saveNextBeltStock, receiveBelt, stockReceivedBelt, undoReceived, savePromotion, saveUnlabelledCount, assignUnlabelledBelt, postponeOrder, releaseOrder }} />
 }
 
 export default InventoryLayout

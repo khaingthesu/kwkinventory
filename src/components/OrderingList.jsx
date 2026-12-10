@@ -1,113 +1,322 @@
 import { useState } from 'react'
-import { Alert, Badge, Button, Form, Modal, Table } from 'react-bootstrap'
+import { Alert, Badge, Button, Form, ListGroup, Modal, Tab, Table, Tabs } from 'react-bootstrap'
 import { Link, useOutletContext } from 'react-router-dom'
+import { inventoryBelts, inventorySizes } from '../data/unlabelledBelts.js'
+import { buildOrderingList, buildPostponedList } from '../lib/ordering.js'
 import BeltBadge from './BeltBadge.jsx'
-import { buildOrderingList } from '../lib/ordering.js'
 import OrderHistory from './OrderHistory.jsx'
 
+// A belt+size can go to loose stock only if the Unlabelled tab tracks it.
+function stockable(belt, size) {
+  return inventoryBelts.includes(belt) && inventorySizes.includes(Number(size))
+}
+
 function OrderingList() {
-const { students, markOrderReceived } = useOutletContext()
-const [receiving, setReceiving] = useState({})
-const [error, setError] = useState('')
-const [notice, setNotice] = useState('')
-const [selectedOrder, setSelectedOrder] = useState(null)
-const [orderedDate, setOrderedDate] = useState('')
-const [deliveredDate, setDeliveredDate] = useState('')
-const [receiptError, setReceiptError] = useState('')
-const orders = buildOrderingList(students)
-const total = orders.reduce((sum, order) => sum + order.quantity, 0)
-const missingSizes = orders.filter((order) => !order.size).reduce((sum, order) => sum + order.quantity, 0)
+  const { students, receiveBelt, stockReceivedBelt, undoReceived, postponeOrder, releaseOrder } = useOutletContext()
+  const [busy, setBusy] = useState(false)
+  const [error, setError] = useState('')
+  const [notice, setNotice] = useState('')
 
-async function handleReceived(event) {
-event.preventDefault()
-const order = selectedOrder
-if (!order) return
-if (receiving[order.key]) return
-setReceiving((previous) => ({ ...previous, [order.key]: true }))
-setError('')
-setNotice('')
-setReceiptError('')
-try {
-    await markOrderReceived(order, orderedDate, deliveredDate)
-    setNotice('Order saved to history. In stock: Yes.')
-    setSelectedOrder(null)
-} catch (err) {
-    setReceiptError(err.code ? 'Unable to save. Check your connection and publish the updated Firestore rules.' : err.message)
-} finally {
-    setReceiving((previous) => ({ ...previous, [order.key]: false }))
-}
-}
+  // Receiving walks one belt at a time through a group: a queue of pending belts.
+  const [receiving, setReceiving] = useState(null) // { belt, size, students: [...], index }
+  // Search text for the "choose any student" picker in the receive modal.
+  const [studentSearch, setStudentSearch] = useState('')
+  // Postpone modal: the group being held and the note being written.
+  const [postponing, setPostponing] = useState(null) // { belt, size, students: [...], note }
+  // Editing a postponed student's note.
+  const [editNote, setEditNote] = useState(null) // { id, name, belt, size, note }
 
-return (
-<section className="students-panel" aria-labelledby="ordering-heading">
-    <div className="students-header">
-    <div>
-        <span className="eyebrow">TO ORDER</span>
-        <h1 id="ordering-heading">Ordering List</h1>
-    </div>
-    <Badge className="students-count">{total} {total === 1 ? 'belt' : 'belts'} to order</Badge>
-    </div>
-    {error && <Alert variant="danger" role="alert">{error}</Alert>}
-    {notice && <p role="status" className="text-success small">{notice}</p>}
-    {missingSizes > 0 && <Alert variant="warning">
-    {missingSizes} {missingSizes === 1 ? 'student missing a belt size.' : 'students missing belt sizes.'}
-    </Alert>}
-    {orders.length === 0 ? (
-    <div className="ordering-empty">
-        <h2>Nothing to order yet</h2>
-        <Link to="/" className="btn btn-primary">Check belt stock</Link>
-    </div>
-    ) : (
-    <Table responsive className="students-table ordering-table">
-        <caption className="visually-hidden">Belts to order, grouped by belt level and size</caption>
-        <thead><tr>
-        <th scope="col">Belt to order</th><th scope="col">Size</th><th scope="col">Quantity</th><th scope="col">For students</th><th scope="col">Delivery</th>
-        </tr></thead>
-        <tbody>{orders.map((order) => (
-        <tr key={order.key}>
-            <th scope="row"><BeltBadge belt={order.belt} /></th>
-            <td>{order.size || <span className="text-danger">Size needed</span>}</td>
-            <td><span className="order-quantity">{order.quantity}</span></td>
-            <td><ul className="order-students">{order.students.map((student) => <li key={student.id}>{student.name}</li>)}</ul></td>
-            <td><Button variant="outline-success" size="sm" disabled={Boolean(receiving[order.key])}
-            aria-label={`Mark ${order.belt}, size ${order.size || 'not set'}, received`}
-            onClick={() => {
-                setSelectedOrder(order)
-                setOrderedDate('')
-                setDeliveredDate('')
-                setReceiptError('')
-            }}>
-            {receiving[order.key] ? 'Saving…' : 'Received'}
-            </Button></td>
-        </tr>
-        ))}</tbody>
-        <tfoot><tr><th scope="row" colSpan={2}>Total belts</th><td className="fw-semibold">{total}</td><td colSpan={2} /></tr></tfoot>
-    </Table>
-    )}
-    <OrderHistory />
-    <Modal show={selectedOrder !== null} onHide={() => { if (!receiving[selectedOrder?.key]) setSelectedOrder(null) }} centered aria-labelledby="receipt-title">
-      <Form onSubmit={handleReceived}>
-        <Modal.Header closeButton={!receiving[selectedOrder?.key]}><Modal.Title id="receipt-title">Receive order</Modal.Title></Modal.Header>
+  const orders = buildOrderingList(students)
+  const postponed = buildPostponedList(students)
+  const total = orders.reduce((sum, order) => sum + order.quantity, 0)
+  const missingSizes = orders.filter((order) => !order.size).reduce((sum, order) => sum + order.quantity, 0)
+
+  const current = receiving ? receiving.students[receiving.index] : null
+
+  function startReceiving(order) {
+    setError('')
+    setNotice('')
+    setStudentSearch('')
+    setReceiving({ belt: order.belt, size: order.size, students: order.students, index: 0 })
+  }
+
+  // Any student in the roster, filtered by the search box, for free assignment.
+  const query = studentSearch.trim().toLowerCase()
+  const waitingIds = new Set(receiving ? receiving.students.map((s) => s.id) : [])
+  const otherStudents = receiving
+    ? students
+      .filter((student) => !waitingIds.has(student.id))
+      .filter((student) => !query
+        || `${student.name} ${student.program} ${student.currentBelt || ''}`.toLowerCase().includes(query))
+      .slice(0, 25)
+    : []
+
+  function advanceReceiving() {
+    setStudentSearch('')
+    setReceiving((previous) => {
+      if (!previous) return null
+      const next = previous.index + 1
+      return next >= previous.students.length ? null : { ...previous, index: next }
+    })
+  }
+
+  // Receive the current belt to a chosen waiting student, then move to the next.
+  async function receiveToStudent(studentId) {
+    if (!receiving || busy) return
+    setBusy(true)
+    setError('')
+    try {
+      await receiveBelt(receiving.belt, receiving.size, studentId)
+      setNotice('Belt received and recorded in history.')
+      advanceReceiving()
+    } catch (err) {
+      setError(err.code ? 'Unable to save. Check your connection and publish the latest Firestore rules.' : err.message)
+    } finally {
+      setBusy(false)
+    }
+  }
+
+  // Receive the current belt into loose (Unlabelled) stock, then move on.
+  async function receiveToStock() {
+    if (!receiving || busy) return
+    setBusy(true)
+    setError('')
+    try {
+      await stockReceivedBelt(receiving.belt, receiving.size)
+      setNotice('Belt added to Unlabelled stock.')
+      advanceReceiving()
+    } catch (err) {
+      setError(err.code ? 'Unable to save. Check your connection and publish the latest Firestore rules.' : err.message)
+    } finally {
+      setBusy(false)
+    }
+  }
+
+  // Apply the postpone hold + note to every student in the group.
+  async function confirmPostpone() {
+    if (!postponing || busy) return
+    setBusy(true)
+    setError('')
+    try {
+      for (const student of postponing.students) {
+        await postponeOrder(student.id, postponing.belt, postponing.size, postponing.note)
+      }
+      setNotice('Order postponed. It stays off the list until you release it.')
+      setPostponing(null)
+    } catch (err) {
+      setError(err.code ? 'Unable to save. Check your connection and publish the latest Firestore rules.' : err.message)
+    } finally {
+      setBusy(false)
+    }
+  }
+
+  async function saveEditedNote() {
+    if (!editNote || busy) return
+    setBusy(true)
+    setError('')
+    try {
+      await postponeOrder(editNote.id, editNote.belt, editNote.size, editNote.note)
+      setNotice('Note updated.')
+      setEditNote(null)
+    } catch (err) {
+      setError(err.code ? 'Unable to save. Check your connection and publish the latest Firestore rules.' : err.message)
+    } finally {
+      setBusy(false)
+    }
+  }
+
+  async function release(student) {
+    if (busy) return
+    setBusy(true)
+    setError('')
+    try {
+      await releaseOrder(student.id)
+      setNotice(`${student.name} released back to the ordering list.`)
+    } catch (err) {
+      setError(err.code ? 'Unable to save. Check your connection and publish the latest Firestore rules.' : err.message)
+    } finally {
+      setBusy(false)
+    }
+  }
+
+  return (
+    <section className="students-panel" aria-labelledby="ordering-heading">
+      <div className="students-header">
+        <div>
+          <span className="eyebrow">TO ORDER</span>
+          <h1 id="ordering-heading">Ordering List</h1>
+        </div>
+        <Badge className="students-count">{total} {total === 1 ? 'belt' : 'belts'} to order</Badge>
+      </div>
+      {error && <Alert variant="danger" role="alert">{error}</Alert>}
+      {notice && <p role="status" className="text-success small">{notice}</p>}
+
+      <Tabs defaultActiveKey="to-order" className="mb-3">
+        <Tab eventKey="to-order" title={`To order (${orders.length})`}>
+          {missingSizes > 0 && <Alert variant="warning" className="mt-3">
+            {missingSizes} {missingSizes === 1 ? 'student missing a belt size.' : 'students missing belt sizes.'}
+          </Alert>}
+          {orders.length === 0 ? (
+            <div className="ordering-empty mt-3">
+              <h2>Nothing to order yet</h2>
+              <Link to="/" className="btn btn-primary">Check belt stock</Link>
+            </div>
+          ) : (
+            <Table responsive className="students-table ordering-table">
+              <caption className="visually-hidden">Belts to order, grouped by belt level and size</caption>
+              <thead><tr>
+                <th scope="col">Belt to order</th><th scope="col">Size</th><th scope="col">Quantity</th><th scope="col">For students</th><th scope="col">Actions</th>
+              </tr></thead>
+              <tbody>{orders.map((order) => (
+                <tr key={order.key}>
+                  <th scope="row"><BeltBadge belt={order.belt} /></th>
+                  <td>{order.size || <span className="text-danger">Size needed</span>}</td>
+                  <td><span className="order-quantity">{order.quantity}</span></td>
+                  <td><ul className="order-students">{order.students.map((student) => <li key={student.id}>{student.name}</li>)}</ul></td>
+                  <td><div className="student-actions">
+                    <Button variant="outline-success" size="sm" disabled={busy}
+                      aria-label={`Receive ${order.belt}, size ${order.size || 'not set'}`}
+                      onClick={() => startReceiving(order)}>Received</Button>
+                    <Button variant="outline-secondary" size="sm" disabled={busy}
+                      aria-label={`Postpone ${order.belt}, size ${order.size || 'not set'}`}
+                      onClick={() => { setError(''); setNotice(''); setPostponing({ belt: order.belt, size: order.size, students: order.students, note: '' }) }}>Postpone</Button>
+                  </div></td>
+                </tr>
+              ))}</tbody>
+              <tfoot><tr><th scope="row" colSpan={2}>Total belts</th><td className="fw-semibold">{total}</td><td colSpan={2} /></tr></tfoot>
+            </Table>
+          )}
+        </Tab>
+
+        <Tab eventKey="postponed" title={`Postponed (${postponed.length})`}>
+          {postponed.length === 0 ? (
+            <p className="text-body-secondary mt-3">No postponed orders. Postpone a belt from the To order tab to hold it off the list.</p>
+          ) : (
+            <Table responsive className="students-table ordering-table">
+              <caption className="visually-hidden">Postponed orders with notes</caption>
+              <thead><tr>
+                <th scope="col">Belt</th><th scope="col">Size</th><th scope="col">Student</th><th scope="col">Note</th><th scope="col">Postponed</th><th scope="col">Actions</th>
+              </tr></thead>
+              <tbody>{postponed.map((item) => (
+                <tr key={item.id}>
+                  <th scope="row"><BeltBadge belt={item.belt} /></th>
+                  <td>{item.size || 'Not set'}</td>
+                  <td>{item.name}<span className="program-badge ms-2">{item.program}</span></td>
+                  <td className="postpone-note">{item.note || <span className="text-body-secondary">No note</span>}</td>
+                  <td className="text-nowrap">{item.date || '—'}</td>
+                  <td><div className="student-actions">
+                    <Button variant="outline-primary" size="sm" disabled={busy}
+                      onClick={() => { setError(''); setNotice(''); setEditNote({ id: item.id, name: item.name, belt: item.belt, size: item.size, note: item.note }) }}>Edit note</Button>
+                    <Button variant="outline-success" size="sm" disabled={busy}
+                      onClick={() => release(item)}>Release</Button>
+                  </div></td>
+                </tr>
+              ))}</tbody>
+            </Table>
+          )}
+        </Tab>
+
+        <Tab eventKey="history" title="History">
+          <OrderHistory onUndo={undoReceived} />
+        </Tab>
+      </Tabs>
+
+      {/* Receive one belt at a time: assign to a waiting student or add to stock. */}
+      <Modal show={receiving !== null} onHide={() => { if (!busy) setReceiving(null) }} centered aria-labelledby="receive-title">
+        <Modal.Header closeButton={!busy}><Modal.Title id="receive-title">Receive belt</Modal.Title></Modal.Header>
         <Modal.Body>
-          {receiptError && <Alert variant="danger" role="alert">{receiptError}</Alert>}
-          {selectedOrder && <div className="mb-3"><BeltBadge belt={selectedOrder.belt} /><div className="small mt-2">Size {selectedOrder.size || 'not set'} · Quantity {selectedOrder.quantity}</div></div>}
-          <Form.Group controlId="order-date" className="mb-3">
-            <Form.Label>Ordered date</Form.Label>
-            <Form.Control type="date" required value={orderedDate} disabled={Boolean(receiving[selectedOrder?.key])} onChange={(event) => setOrderedDate(event.target.value)} />
-          </Form.Group>
-          <Form.Group controlId="delivery-date">
-            <Form.Label>Delivered date</Form.Label>
-            <Form.Control type="date" required min={orderedDate || undefined} value={deliveredDate} disabled={Boolean(receiving[selectedOrder?.key])} onChange={(event) => setDeliveredDate(event.target.value)} />
-          </Form.Group>
+          {receiving && <>
+            <div className="mb-3">
+              <BeltBadge belt={receiving.belt} />
+              <div className="small text-body-secondary mt-2">
+                Size {receiving.size || 'not set'} · belt {receiving.index + 1} of {receiving.students.length}
+              </div>
+            </div>
+            <p className="small text-body-secondary">Choose who this belt is for, or add it to Unlabelled stock if no one needs it.</p>
+            <p className="eyebrow mb-1">Waiting for this belt</p>
+            <ListGroup className="mb-3">
+              {receiving.students.map((student) => (
+                <ListGroup.Item key={student.id} action disabled={busy} onClick={() => receiveToStudent(student.id)}>
+                  {student.name}
+                </ListGroup.Item>
+              ))}
+            </ListGroup>
+            <Form.Group controlId="receive-student-search" className="mb-2">
+              <Form.Label className="eyebrow mb-1">Or choose any student</Form.Label>
+              <Form.Control type="search" placeholder="Search students by name…" value={studentSearch}
+                disabled={busy} onChange={(event) => setStudentSearch(event.target.value)} />
+            </Form.Group>
+            {otherStudents.length > 0 ? (
+              <ListGroup className="mb-3 receive-roster">
+                {otherStudents.map((student) => (
+                  <ListGroup.Item key={student.id} action disabled={busy} onClick={() => receiveToStudent(student.id)}
+                    className="d-flex justify-content-between align-items-center">
+                    <span><span className="fw-semibold">{student.name}</span><span className="program-badge ms-2">{student.program}</span></span>
+                    <span className="small text-body-secondary">{student.currentBelt}</span>
+                  </ListGroup.Item>
+                ))}
+              </ListGroup>
+            ) : query ? (
+              <p className="small text-body-secondary">No other students match “{studentSearch}”.</p>
+            ) : null}
+            <p className="small text-body-secondary">Assigning a student who is not promoting into this belt only records history; it does not change their stock status.</p>
+            {current && !stockable(receiving.belt, receiving.size) && (
+              <p className="small text-body-secondary">This belt or size is not tracked in the Unlabelled tab, so it cannot be added to stock.</p>
+            )}
+          </>}
         </Modal.Body>
         <Modal.Footer>
-          <Button variant="secondary" disabled={Boolean(receiving[selectedOrder?.key])} onClick={() => setSelectedOrder(null)}>Cancel</Button>
-          <Button type="submit" variant="success" disabled={Boolean(receiving[selectedOrder?.key])}>{receiving[selectedOrder?.key] ? 'Saving…' : 'Save received order'}</Button>
+          <Button variant="outline-secondary" disabled={busy || !stockable(receiving?.belt, receiving?.size)} onClick={receiveToStock}>
+            {busy ? 'Saving…' : 'Add to Unlabelled stock'}
+          </Button>
+          <Button variant="secondary" disabled={busy} onClick={() => setReceiving(null)}>Done</Button>
         </Modal.Footer>
-      </Form>
-    </Modal>
-</section>
-)
+      </Modal>
+
+      {/* Postpone the whole group with one shared note. */}
+      <Modal show={postponing !== null} onHide={() => { if (!busy) setPostponing(null) }} centered aria-labelledby="postpone-title">
+        <Form onSubmit={(event) => { event.preventDefault(); confirmPostpone() }}>
+          <Modal.Header closeButton={!busy}><Modal.Title id="postpone-title">Postpone order</Modal.Title></Modal.Header>
+          <Modal.Body>
+            {postponing && <>
+              <div className="mb-3"><BeltBadge belt={postponing.belt} /><div className="small text-body-secondary mt-2">Size {postponing.size || 'not set'} · {postponing.students.length} {postponing.students.length === 1 ? 'student' : 'students'}</div></div>
+              <Form.Group controlId="postpone-note">
+                <Form.Label>Note (why is this on hold?)</Form.Label>
+                <Form.Control as="textarea" rows={3} maxLength={300} disabled={busy}
+                  value={postponing.note} onChange={(event) => setPostponing({ ...postponing, note: event.target.value })}
+                  placeholder="e.g. waiting on supplier, check with student first" />
+              </Form.Group>
+            </>}
+          </Modal.Body>
+          <Modal.Footer>
+            <Button variant="secondary" disabled={busy} onClick={() => setPostponing(null)}>Cancel</Button>
+            <Button type="submit" disabled={busy}>{busy ? 'Saving…' : 'Postpone'}</Button>
+          </Modal.Footer>
+        </Form>
+      </Modal>
+
+      {/* Edit a postponed student's note. */}
+      <Modal show={editNote !== null} onHide={() => { if (!busy) setEditNote(null) }} centered aria-labelledby="edit-note-title">
+        <Form onSubmit={(event) => { event.preventDefault(); saveEditedNote() }}>
+          <Modal.Header closeButton={!busy}><Modal.Title id="edit-note-title">Edit note</Modal.Title></Modal.Header>
+          <Modal.Body>
+            {editNote && <>
+              <div className="mb-3"><BeltBadge belt={editNote.belt} /><div className="small text-body-secondary mt-2">{editNote.name} · size {editNote.size || 'not set'}</div></div>
+              <Form.Group controlId="edit-postpone-note">
+                <Form.Label>Note</Form.Label>
+                <Form.Control as="textarea" rows={3} maxLength={300} disabled={busy}
+                  value={editNote.note} onChange={(event) => setEditNote({ ...editNote, note: event.target.value })} />
+              </Form.Group>
+            </>}
+          </Modal.Body>
+          <Modal.Footer>
+            <Button variant="secondary" disabled={busy} onClick={() => setEditNote(null)}>Cancel</Button>
+            <Button type="submit" disabled={busy}>{busy ? 'Saving…' : 'Save note'}</Button>
+          </Modal.Footer>
+        </Form>
+      </Modal>
+    </section>
+  )
 }
 
 export default OrderingList

@@ -27,23 +27,23 @@ service cloud.firestore {
         && request.resource.data.counts is map;
     }
 
-    // Received orders remain as historical snapshots.
+    // Received orders are historical snapshots. They may be deleted to undo a
+    // mistaken "Received" so the belt returns to the ordering list.
     match /orders/{orderId} {
       allow read: if request.auth != null;
+      allow delete: if request.auth != null;
       allow create: if request.auth != null
-        && request.resource.data.keys().hasOnly(['belt', 'size', 'quantity', 'students', 'orderedDate', 'deliveredDate', 'status'])
+        && request.resource.data.keys().hasOnly(['belt', 'size', 'quantity', 'students', 'receivedDate', 'status', 'setStockYes'])
         && request.resource.data.belt is string
         && request.resource.data.size is string
         && request.resource.data.students is list
         && request.resource.data.quantity is int
         && request.resource.data.quantity > 0
         && request.resource.data.quantity == request.resource.data.students.size()
-        && request.resource.data.orderedDate is string
-        && request.resource.data.deliveredDate is string
-        && request.resource.data.orderedDate.matches('^[0-9]{4}-[0-9]{2}-[0-9]{2}$')
-        && request.resource.data.deliveredDate.matches('^[0-9]{4}-[0-9]{2}-[0-9]{2}$')
-        && request.resource.data.deliveredDate >= request.resource.data.orderedDate
-        && request.resource.data.status == 'received';
+        && request.resource.data.receivedDate is string
+        && request.resource.data.receivedDate.matches('^[0-9]{4}-[0-9]{2}-[0-9]{2}$')
+        && request.resource.data.status == 'received'
+        && (!request.resource.data.keys().hasAny(['setStockYes']) || request.resource.data.setStockYes is bool);
     }
 
     // All other collections are closed until explicitly enabled.

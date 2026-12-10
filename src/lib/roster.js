@@ -52,3 +52,28 @@ export function updateNextBeltStock(students, id, belt, size, value) {
   else delete updated.nextBeltStock
   return students.map((student) => student.id === id ? updated : student)
 }
+
+// Postpones a student's next-belt order (or edits its note). Guarded against a
+// belt/size mismatch so a hold is only placed on the order the row represents.
+// `note` is trimmed and capped. `date` is the ISO day the hold was set.
+export function setPostpone(students, id, belt, size, note, date) {
+  const existing = students.find((student) => student.id === id)
+  if (!existing) throw new Error('This student was removed. Refresh the roster.')
+  if (!belt || getNextBelt(existing.currentBelt) !== belt || String(existing.beltSize ?? '') !== size) {
+    throw new Error('The student’s belt or size changed. Please check the row and try again.')
+  }
+  const cleanNote = String(note ?? '').trim().slice(0, 300)
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(date)) throw new Error('A valid date is required to postpone.')
+  const updated = { ...existing, orderPostponed: { belt, size, note: cleanNote, date } }
+  return students.map((student) => student.id === id ? updated : student)
+}
+
+// Releases a postponed student back to the active ordering list.
+export function clearPostpone(students, id) {
+  const existing = students.find((student) => student.id === id)
+  if (!existing) throw new Error('This student was removed. Refresh the roster.')
+  if (!existing.orderPostponed) return students
+  const updated = { ...existing }
+  delete updated.orderPostponed
+  return students.map((student) => student.id === id ? updated : student)
+}
