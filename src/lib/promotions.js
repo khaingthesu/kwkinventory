@@ -1,9 +1,9 @@
-import { getNextBelt, getNextBeltStock } from '../data/belts.js'
+import { getNextBelt, getNextBeltStock, getPreviousBelt } from '../data/belts.js'
 
 export function getPromotion(student) {
   const saved = student.promotion
-  if (saved && student.currentBelt === (saved.promoted ? saved.to : saved.from)) return saved
-  return { version: '', from: student.currentBelt || '', to: getNextBelt(student.currentBelt) || '', ready: false, emailSent: false, promoted: false }
+  if (saved && !saved.promoted && student.currentBelt === saved.from) return saved
+  return { version: saved?.version || '', from: student.currentBelt || '', to: getNextBelt(student.currentBelt) || '', ready: false, emailSent: false, promoted: false }
 }
 
 export function changePromotion(students, id, expected, action, checked, version) {
@@ -15,14 +15,35 @@ export function changePromotion(students, id, expected, action, checked, version
   }
   const promotion = { ...previous, version }
   const updated = { ...student, promotion }
-  if (action === 'next') {
+  if (action === 'emailSent') {
+    if (!checked) return students
+    if (!previous.to) throw new Error('No next belt level is defined for this student.')
+    updated.currentBelt = previous.to
+    delete updated.nextBeltStock
+    delete updated.orderPostponed
+    updated.promotion = {
+      version, from: updated.currentBelt, to: getNextBelt(updated.currentBelt) || '', ready: false, emailSent: false, promoted: false,
+      undo: { from: student.currentBelt, stock: student.nextBeltStock || null, postponed: student.orderPostponed || null },
+    }
+  } else if (action === 'undo') {
+    const lowerBelt = getPreviousBelt(student.currentBelt)
+    if (!lowerBelt) throw new Error('No lower belt level is defined for this student.')
+    updated.currentBelt = lowerBelt
+    delete updated.nextBeltStock
+    delete updated.orderPostponed
+    const size = String(student.beltSize ?? '')
+    if (previous.undo?.from === lowerBelt) {
+      if (previous.undo.stock?.size === size) updated.nextBeltStock = { ...previous.undo.stock }
+      if (previous.undo.postponed?.size === size) updated.orderPostponed = { ...previous.undo.postponed }
+    }
+    updated.promotion = { version, from: updated.currentBelt, to: getNextBelt(updated.currentBelt) || '', ready: false, emailSent: false, promoted: false }
+  } else if (action === 'next') {
     if (!previous.promoted || !getNextBelt(student.currentBelt)) throw new Error('No next promotion is available.')
     updated.promotion = { version, from: student.currentBelt, to: getNextBelt(student.currentBelt), ready: false, emailSent: false, promoted: false }
   } else if (action === 'ready') {
     if (action === 'ready' && previous.promoted) throw new Error('Undo the promotion before changing readiness.')
     promotion[action] = Boolean(checked)
-  } else if (action === 'promoted' || action === 'emailSent') {
-    if (action === 'emailSent') promotion.emailSent = Boolean(checked)
+  } else if (action === 'promoted') {
     if (checked && !previous.promoted) {
       if (!previous.to) throw new Error('No next belt level is defined for this student.')
       if (action === 'promoted' && !previous.ready) throw new Error('Mark the student ready before promoting.')

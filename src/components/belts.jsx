@@ -1,7 +1,7 @@
 import { useState } from 'react'
 import { Alert, Button, Form, Modal, Table } from 'react-bootstrap'
 import { useOutletContext } from 'react-router-dom'
-import { beltLevels, getBeltRank, getNextBelt, getNextBeltStock } from '../data/belts.js'
+import { beltLevels, getBeltRank, getNextBelt, getNextBeltStock, getPreviousBelt } from '../data/belts.js'
 import { getPromotion } from '../lib/promotions.js'
 import BeltBadge from './BeltBadge.jsx'
 
@@ -51,14 +51,16 @@ async function handleStockChange(student, value) {
     }
 }
 
-  async function handleEmailChange(student, checked) {
-    if (saving[student.id]) return
+  async function handleEmailChange(student, checked, action = 'emailSent') {
+    if (!checked || saving[student.id]) return
     setSaving((previous) => ({ ...previous, [student.id]: true }))
     setError('')
     setNotice('')
     try {
-      await savePromotion(student.id, getPromotion(student), 'emailSent', checked)
-      setNotice(checked ? `${student.name}: belt advanced.` : `${student.name}: promotion undone.`)
+      await savePromotion(student.id, getPromotion(student), action, checked)
+      setNotice(action === 'undo'
+        ? `${student.name}: moved down one belt level.`
+        : `${student.name}: belt advanced. Promotion email and stock checks reset for the next belt.`)
     } catch (err) {
       setError(err.code ? 'Unable to save. Check your connection and try again.' : err.message)
     } finally {
@@ -147,7 +149,11 @@ return (
         </> : <span className="text-body-secondary">—</span>}</td>
         <td className="mobile-hide"><Form.Check type="checkbox" aria-label={`Promotion email sent for ${student.name}`}
             checked={getPromotion(student).emailSent} disabled={Boolean(saving[student.id]) || (!getPromotion(student).emailSent && !getPromotion(student).to)}
-            onChange={(event) => handleEmailChange(student, event.target.checked)} /></td>
+            onChange={(event) => handleEmailChange(student, event.target.checked)} />
+            {getPreviousBelt(student.currentBelt) && <Button variant="outline-secondary" size="sm" className="mt-2"
+                disabled={Boolean(saving[student.id])} aria-label={`Move ${student.name} down one belt level`}
+                onClick={() => handleEmailChange(student, true, 'undo')}>Level down</Button>}
+        </td>
         <td className="mobile-hide"><div className="student-actions">
             <Button variant="outline-primary" size="sm" disabled={Boolean(saving[student.id])} aria-label={`Edit ${student.name}`} onClick={() => {
                 setError('')

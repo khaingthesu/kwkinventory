@@ -5,7 +5,6 @@ export const beltLevels = [
   { label: 'Blue/Yellow Belt (9th Kyu)', colors: ['#317db6', '#f5d344'] },
   { label: 'Yellow Belt (8th Kyu)', colors: ['#f5d344'] },
   { label: 'Yellow/Orange Belt (7th Kyu)', colors: ['#f5d344', '#ff972c'] },
-  { label: 'Yellow/Double Orange Belt', colors: ['#f5d344', '#ff972c'] },
   { label: 'Orange Belt (6th Kyu)', colors: ['#ff972c'] },
   { label: 'Orange/Green Belt (5th Kyu)', colors: ['#ff972c', '#246c35'] },
   { label: 'Green Belt (4th Kyu)', colors: ['#246c35'] },
@@ -27,6 +26,11 @@ function normalizeBelt(value) {
 export function getNextBelt(value = '') {
   const index = beltLevels.findIndex((belt) => normalizeBelt(belt.label) === normalizeBelt(value))
   return index >= 0 ? beltLevels[index + 1]?.label || null : null
+}
+
+export function getPreviousBelt(value = '') {
+  const index = beltLevels.findIndex((belt) => normalizeBelt(belt.label) === normalizeBelt(value))
+  return index > 0 ? beltLevels[index - 1].label : null
 }
 
 // Rank of a belt in the official progression (White = 0, Shodan highest).
