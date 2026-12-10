@@ -102,13 +102,13 @@ return (
     {notice && <p role="status" className="text-success small">{notice}</p>}
     <Table responsive hover className="students-table">
     <caption className="visually-hidden">Students, programs, and current belts, alphabetically by first name</caption>
-    <thead><tr><th scope="col">Student</th><th scope="col">Program</th><th scope="col">Current belt</th><th scope="col">Belt size</th><th scope="col">Next belt</th><th scope="col">In stock?</th><th scope="col">Promotion email sent</th><th scope="col">Actions</th></tr></thead>
+    <thead><tr><th scope="col">Student</th><th scope="col" className="mobile-hide">Program</th><th scope="col" className="mobile-hide">Current belt</th><th scope="col" className="mobile-hide">Belt size</th><th scope="col" className="mobile-hide">Next belt</th><th scope="col">In stock?</th><th scope="col" className="mobile-hide">Promotion email sent</th><th scope="col" className="mobile-hide">Actions</th></tr></thead>
     <tbody>
         {visibleStudents.map((student) => <tr key={student.id}>
-        <th scope="row">{student.name}</th><td><span className="program-badge">{student.program}</span></td>
-        <td><BeltBadge belt={student.currentBelt} /></td>
-        <td>{String(student.beltSize ?? '') || 'Not set'}</td>
-        <td>{getNextBelt(student.currentBelt)
+        <th scope="row">{student.name}</th><td className="mobile-hide"><span className="program-badge">{student.program}</span></td>
+        <td className="mobile-hide"><BeltBadge belt={student.currentBelt} /></td>
+        <td className="mobile-hide">{String(student.beltSize ?? '') || 'Not set'}</td>
+        <td className="mobile-hide">{getNextBelt(student.currentBelt)
             ? <BeltBadge belt={getNextBelt(student.currentBelt)} />
             : <span className="text-body-secondary">No next belt defined</span>}</td>
         <td>{getNextBelt(student.currentBelt) ? <>
@@ -124,10 +124,10 @@ return (
             </div>
             {saving[student.id] && <small role="status">Saving…</small>}
         </> : <span className="text-body-secondary">—</span>}</td>
-        <td><Form.Check type="checkbox" aria-label={`Promotion email sent for ${student.name}`}
+        <td className="mobile-hide"><Form.Check type="checkbox" aria-label={`Promotion email sent for ${student.name}`}
             checked={getPromotion(student).emailSent} disabled={Boolean(saving[student.id]) || (!getPromotion(student).emailSent && !getPromotion(student).to)}
             onChange={(event) => handleEmailChange(student, event.target.checked)} /></td>
-        <td><div className="student-actions">
+        <td className="mobile-hide"><div className="student-actions">
             <Button variant="outline-primary" size="sm" disabled={Boolean(saving[student.id])} aria-label={`Edit ${student.name}`} onClick={() => {
                 setError('')
                 setEditError('')

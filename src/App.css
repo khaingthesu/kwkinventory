@@ -122,3 +122,81 @@ a:focus-visible, button:focus-visible { outline: 3px solid #245fbb; outline-offs
 .count-arrow:first-child { border-bottom: 1px solid #d5e2f2; }
 .count-arrow:hover:not(:disabled) { background: #dce9fb; color: #16345b; }
 .count-arrow:disabled { opacity: .35; cursor: default; }
+
+/* ---------------------------------------------------------------------------
+   Mobile / small-screen responsiveness
+   The data tables are wide (belt swatches + many columns). On phones we shrink
+   padding, swatches and fonts, let Bootstrap's .table-responsive scroll the
+   widest tables, and stack the headers, forms and nav cleanly.
+   --------------------------------------------------------------------------- */
+
+/* Never let the page scroll sideways as a whole; only tables scroll. */
+html, body { max-width: 100%; overflow-x: hidden; }
+.app-main { padding-left: 12px; padding-right: 12px; }
+.table-responsive { -webkit-overflow-scrolling: touch; }
+
+/* Tablets and below */
+@media (max-width: 991px) {
+  .students-panel { padding: 20px 16px; border-radius: 18px; }
+  .students-table > :not(caption) > * > * { padding: 12px 10px; }
+  .belt-swatch { width: 56px; height: 16px; }
+}
+
+/* Phones */
+@media (max-width: 575px) {
+  .app-main { padding-top: 40px; padding-bottom: 24px; }
+  .students-panel { padding: 16px 12px; border-radius: 16px; }
+  .students-header { gap: 12px; margin-bottom: 18px; }
+  .students-header h1 { font-size: 1.5rem; margin: 4px 0; }
+  .students-count { padding: 7px 11px; font-size: .85rem; }
+
+  /* Navbar links become a full-width stacked menu when the burger opens. */
+  .app-navbar { padding: 10px 0; }
+  .app-navbar .navbar-nav { gap: 2px; padding-top: 6px; }
+  .app-navbar .nav-link { padding: 12px 14px !important; }
+
+  /* Search + add-student form go full width, one control per row. */
+  .student-search { max-width: 100%; }
+  .student-add-form { gap: 12px; }
+  .student-add-form > div { flex: 1 1 100%; }
+  .student-add-form > .btn { width: 100%; }
+
+  /* Tables: smaller text and tighter cells; .table-responsive still scrolls
+     the widest ones (Belts, Unlabelled) horizontally when needed. */
+  .students-table { font-size: .9rem; }
+  .students-table > :not(caption) > * > * { padding: 10px 8px; }
+  .students-table thead th { font-size: .75rem; }
+  .belt-swatch { width: 44px; height: 14px; }
+  .belt-badge { gap: 6px; font-size: .85rem; }
+  .program-badge { font-size: .72rem; padding: 4px 8px; }
+
+  /* Yes/No stock boxes stack tighter but stay tappable. */
+  .stock-checks { gap: 12px; }
+
+  /* Ordering list student names wrap instead of forcing width. */
+  .order-students { font-size: .85rem; line-height: 1.6; }
+
+  /* Program roster rows (accordion) stack name above actions. */
+  .program-students li { flex-direction: column; align-items: flex-start; gap: 8px; }
+  .student-actions { width: 100%; }
+  .student-actions .btn { flex: 1 1 auto; }
+
+  /* Modals: use the full width with small margins. */
+  .modal-dialog { margin: 12px; }
+
+  /* Belts page on phones: show only Student + In stock (Yes/No) so the roster
+     fits the screen and can be checked off alongside the full table on a laptop.
+     The other columns are hidden, not removed, so the desktop view is unchanged. */
+  .mobile-hide { display: none !important; }
+  .students-table { font-size: 1rem; }
+  .students-table > :not(caption) > * > * { padding: 14px 10px; }
+  .stock-checks { gap: 22px; font-size: 1.05rem; }
+  .stock-checks .form-check-input { width: 1.3em; height: 1.3em; margin-top: .15em; }
+}
+
+/* Keep the loose-belt spinner usable on touch: slightly larger tap targets. */
+@media (max-width: 575px) {
+  .count-stepper { width: 66px; height: 38px; }
+  .count-arrows { width: 20px; }
+  .count-arrow { font-size: .5rem; }
+}
