@@ -8,6 +8,7 @@ import BeltBadge from './BeltBadge.jsx'
 function Belts() {
 const { students, saveNextBeltStock, updateStudent, removeStudent, savePromotion } = useOutletContext()
 const [search, setSearch] = useState('')
+const [stockFilter, setStockFilter] = useState('all')
 const [saving, setSaving] = useState({})
 const [error, setError] = useState('')
 const [notice, setNotice] = useState('')
@@ -18,10 +19,19 @@ const [notice, setNotice] = useState('')
   const [selected, setSelected] = useState(null)
 const programs = [...new Set(['Junior Basic', ...students.map((student) => student.program)])].sort((a, b) => a.localeCompare(b))
 const query = search.trim().toLowerCase()
+// Stock filter: 'all', or match getNextBeltStock — 'yes', 'no', or '' (unmarked).
+// Students with no next belt have no stock status, so they only show under 'all'.
+const matchesStock = (student) => {
+    if (stockFilter === 'all') return true
+    if (!getNextBelt(student.currentBelt)) return false
+    const status = getNextBeltStock(student)
+    return stockFilter === 'unmarked' ? status === '' : status === stockFilter
+}
 const visibleStudents = students
 .filter((student) =>
 `${student.name} ${student.program} ${student.currentBelt || ''} ${getNextBelt(student.currentBelt) || ''}`.toLowerCase().includes(query),
 )
+.filter(matchesStock)
 // Sort by belt level (lowest rank first); students on the same belt stay alphabetical.
 // A promotion changes currentBelt in Firestore, so the next load re-sorts the student.
 .sort((a, b) => getBeltRank(a.currentBelt) - getBeltRank(b.currentBelt)
@@ -93,10 +103,21 @@ return (
     <span className="eyebrow">KEN WA KAN</span>
     <h1 id="belts-heading">Belts Check for Promotion</h1>
     </div></div>
-    <Form.Group controlId="belt-search" className="student-search">
+    <div className="belt-filters">
+    <Form.Group controlId="belt-search" className="student-search mb-0">
     <Form.Label>Search students, programs, or belts</Form.Label>
     <Form.Control type="search" placeholder="Search by name, program, or belt…" value={search} onChange={(event) => setSearch(event.target.value)} />
     </Form.Group>
+    <Form.Group controlId="belt-stock-filter" className="stock-filter mb-0">
+    <Form.Label>In stock?</Form.Label>
+    <Form.Select value={stockFilter} onChange={(event) => setStockFilter(event.target.value)}>
+        <option value="all">All</option>
+        <option value="yes">Yes</option>
+        <option value="no">No</option>
+        <option value="unmarked">Unmarked</option>
+    </Form.Select>
+    </Form.Group>
+    </div>
     <p className="small text-body-secondary" role="status">Showing {visibleStudents.length} of {students.length} students</p>
     {error && <Alert variant="danger" role="alert">{error}</Alert>}
     {notice && <p role="status" className="text-success small">{notice}</p>}

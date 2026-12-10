@@ -202,3 +202,8 @@ html, body { max-width: 100%; overflow-x: hidden; }
 }
 .postpone-note { max-width: 320px; white-space: pre-wrap; word-break: break-word; font-size: .9rem; }
 .receive-roster { max-height: 220px; overflow-y: auto; }
+.belt-filters { display: flex; flex-wrap: wrap; align-items: flex-end; gap: 16px; margin-bottom: 16px; }
+.belt-filters .student-search { flex: 1 1 280px; margin-bottom: 0; }
+.belt-filters .stock-filter { flex: 0 0 160px; }
+.belt-filters .stock-filter .form-select { border-radius: 10px; padding: 12px 14px; border-color: #b8cce7; }
+@media (max-width: 575px) { .belt-filters .stock-filter { flex: 1 1 100%; } }
