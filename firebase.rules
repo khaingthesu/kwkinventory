@@ -1,0 +1,54 @@
+rules_version = '2';
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // Shared inventory: any signed-in user can manage belt records.
+    match /belts/{beltId} {
+      allow read, write: if request.auth != null;
+    }
+
+    // Shared student roster. Removing a student updates this list;
+    // deleting the whole document is intentionally disallowed.
+    match /rosters/main {
+      allow read: if request.auth != null;
+      allow create, update: if request.auth != null
+        && request.resource.data.keys().hasOnly(['students', 'appliedBatches'])
+        && request.resource.data.students is list
+        && request.resource.data.students.size() <= 2000
+        && (!request.resource.data.keys().hasAny(['appliedBatches'])
+          || request.resource.data.appliedBatches is list);
+    }
+
+    // Loose-belt (unassigned) inventory counts, edited in the Unlabelled belt tab.
+    match /inventory/unlabelled {
+      allow read: if request.auth != null;
+      allow create, update: if request.auth != null
+        && request.resource.data.keys().hasOnly(['counts'])
+        && request.resource.data.counts is map;
+    }
+
+    // Received orders remain as historical snapshots.
+    match /orders/{orderId} {
+      allow read: if request.auth != null;
+      allow create: if request.auth != null
+        && request.resource.data.keys().hasOnly(['belt', 'size', 'quantity', 'students', 'orderedDate', 'deliveredDate', 'status'])
+        && request.resource.data.belt is string
+        && request.resource.data.size is string
+        && request.resource.data.students is list
+        && request.resource.data.quantity is int
+        && request.resource.data.quantity > 0
+        && request.resource.data.quantity == request.resource.data.students.size()
+        && request.resource.data.orderedDate is string
+        && request.resource.data.deliveredDate is string
+        && request.resource.data.orderedDate.matches('^[0-9]{4}-[0-9]{2}-[0-9]{2}$')
+        && request.resource.data.deliveredDate.matches('^[0-9]{4}-[0-9]{2}-[0-9]{2}$')
+        && request.resource.data.deliveredDate >= request.resource.data.orderedDate
+        && request.resource.data.status == 'received';
+    }
+
+    // All other collections are closed until explicitly enabled.
+    match /{document=**} {
+      allow read, write: if false;
+    }
+  }
+}
