@@ -68,9 +68,20 @@ service cloud.firestore {
 
     // Assigned loose belts await labelling; completed records stay in history.
     match /labelTasks/{taskId} {
+      function validDetails() {
+        return request.resource.data.studentId is string
+          && request.resource.data.studentName is string
+          && request.resource.data.studentName.size() > 0
+          && request.resource.data.studentName.size() <= 120
+          && request.resource.data.belt is string
+          && request.resource.data.belt.size() > 0
+          && request.resource.data.belt.size() <= 80
+          && request.resource.data.size in ['1', '2', '3', '4', '5', '6', '7'];
+      }
       allow read: if request.auth != null;
       allow create: if request.auth != null
         && request.resource.data.keys().hasOnly(['studentId', 'studentName', 'belt', 'size', 'status'])
+        && validDetails()
         && request.resource.data.studentId is string
         && request.resource.data.studentName is string
         && request.resource.data.belt is string
@@ -83,6 +94,11 @@ service cloud.firestore {
         && request.resource.data.completedDate is string
         && request.resource.data.completedDate.matches('^[0-9]{4}-[0-9]{2}-[0-9]{2}$')
         && request.resource.data.completedAt == request.time;
+      allow update: if request.auth != null
+        && resource.data.status == 'pending'
+        && request.resource.data.status == 'pending'
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['studentId', 'studentName', 'belt', 'size'])
+        && validDetails();
     }
 
     // All other collections are closed until explicitly enabled.
