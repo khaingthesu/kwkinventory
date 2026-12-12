@@ -53,7 +53,7 @@ function Gi() {
         <div>
           <span className="eyebrow">DOJO STOCK</span>
           <h1 id="gi-heading">GI</h1>
-          <p className="small text-body-secondary mb-0">Enter a count and save each size. Leave uncounted sizes blank.</p>
+          <p className="small text-body-secondary mb-0">Use the arrows to adjust a count, then save the size. Leave uncounted sizes blank.</p>
         </div>
       </div>
       {error && <Alert variant="danger" role="alert">{error} {counts === null && <Button size="sm" variant="outline-danger" onClick={() => { setError(''); setAttempt((value) => value + 1) }}>Retry</Button>}</Alert>}
@@ -73,18 +73,36 @@ function Gi() {
               <th scope="row">Size {size}</th>
               <td>
                 <Form className="d-flex align-items-center gap-2" onSubmit={(event) => { event.preventDefault(); saveCount(size) }}>
+                  <div className="count-stepper" style={{ margin: 0 }}>
                   <Form.Control
+                    className="unlabelled-count"
                     type="text"
                     inputMode="numeric"
                     pattern="[0-9]{0,3}"
                     maxLength={3}
                     aria-label={`GI size ${size} count`}
-                    placeholder="Not entered"
-                    style={{ maxWidth: 140 }}
+                    placeholder="—"
                     disabled={counts === null || saving[size]}
                     value={drafts[size] ?? counts?.[size] ?? ''}
                     onChange={(event) => setDrafts((previous) => ({ ...previous, [size]: event.target.value }))}
                   />
+                  <span className="count-arrows">
+                    <button
+                      type="button"
+                      className="count-arrow"
+                      aria-label={`Add one GI, size ${size}`}
+                      disabled={counts === null || saving[size] || Number(drafts[size] ?? counts?.[size] ?? 0) >= 999}
+                      onClick={() => setDrafts((previous) => ({ ...previous, [size]: String(Math.min(999, (Number(previous[size] ?? counts?.[size]) || 0) + 1)) }))}
+                    >▲</button>
+                    <button
+                      type="button"
+                      className="count-arrow"
+                      aria-label={`Remove one GI, size ${size}`}
+                      disabled={counts === null || saving[size] || !(Number(drafts[size] ?? counts?.[size] ?? 0) > 0)}
+                      onClick={() => setDrafts((previous) => ({ ...previous, [size]: String(Math.max(0, (Number(previous[size] ?? counts?.[size]) || 0) - 1)) }))}
+                    >▼</button>
+                  </span>
+                  </div>
                   <Button type="submit" size="sm" disabled={counts === null || saving[size] || !(size in drafts)}>
                     {saving[size] ? 'Saving…' : 'Save'}
                   </Button>
