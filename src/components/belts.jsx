@@ -6,7 +6,10 @@ import { getPromotion } from '../lib/promotions.js'
 import BeltBadge from './BeltBadge.jsx'
 
 function Belts() {
-const { students, saveNextBeltStock, updateStudent, removeStudent, savePromotion } = useOutletContext()
+const { students, saveNextBeltStock, resetAllBeltStock, updateStudent, removeStudent, savePromotion } = useOutletContext()
+const [confirmReset, setConfirmReset] = useState(false)
+const [resetting, setResetting] = useState(false)
+const [resetError, setResetError] = useState('')
 const [search, setSearch] = useState('')
 const [stockFilter, setStockFilter] = useState('all')
 const [saving, setSaving] = useState({})
@@ -38,6 +41,7 @@ const visibleStudents = students
 || a.name.localeCompare(b.name, 'en', { sensitivity: 'base', ignorePunctuation: true }))
 
 async function handleStockChange(student, value) {
+    if (resetting) return
     setSaving((previous) => ({ ...previous, [student.id]: true }))
     setError('')
     setNotice('')
@@ -52,7 +56,7 @@ async function handleStockChange(student, value) {
 }
 
   async function handleEmailChange(student, checked, action = 'emailSent') {
-    if (!checked || saving[student.id]) return
+    if (resetting || !checked || saving[student.id]) return
     setSaving((previous) => ({ ...previous, [student.id]: true }))
     setError('')
     setNotice('')
@@ -98,6 +102,23 @@ async function handleStockChange(student, value) {
     } finally { setRemoving(false) }
   }
 
+
+async function handleReset() {
+    if (resetting || Object.values(saving).some(Boolean)) return
+    setResetting(true)
+    setResetError('')
+    setNotice('')
+    try {
+        await resetAllBeltStock()
+        setConfirmReset(false)
+        setStockFilter('all')
+        setNotice('All students’ belt stock marks reset to Unmarked.')
+    } catch {
+        setResetError('Unable to reset belt marks. Check your connection and try again.')
+    } finally {
+        setResetting(false)
+    }
+}
 
 return (
 <section className="students-panel" aria-labelledby="belts-heading">
@@ -168,6 +189,22 @@ return (
         </td></tr>}
     </tbody>
     </Table>
+    <div className="mt-4 pt-3 border-top">
+      <Button variant="outline-danger" disabled={resetting || students.length === 0 || Object.values(saving).some(Boolean)}
+        onClick={() => { setResetError(''); setConfirmReset(true) }}>Reset all belt marks</Button>
+    </div>
+      <Modal show={confirmReset} onHide={() => { if (!resetting) setConfirmReset(false) }} centered aria-labelledby="reset-belts-title">
+        <Modal.Header closeButton={!resetting}><Modal.Title id="reset-belts-title">Reset all belt marks?</Modal.Title></Modal.Header>
+        <Modal.Body>
+          {resetError && <Alert variant="danger" role="alert">{resetError}</Alert>}
+          <p>This clears the In stock Yes/No marks for every student, including students hidden by your search or filter. Their stock status will become Unmarked and their active orders will leave the Ordering List until marked No again.</p>
+          <p className="mb-0">Current belts, promotion email records, postponed orders, and inventory counts will stay unchanged.</p>
+        </Modal.Body>
+        <Modal.Footer>
+          <Button variant="secondary" disabled={resetting} onClick={() => setConfirmReset(false)}>Cancel</Button>
+          <Button variant="danger" disabled={resetting} onClick={handleReset}>{resetting ? 'Resetting…' : 'Reset all to Unmarked'}</Button>
+        </Modal.Footer>
+      </Modal>
       <Modal show={editing !== null} onHide={() => { if (!updating) setEditing(null) }} centered aria-labelledby="edit-student-title">
         <Form onSubmit={handleEdit} aria-busy={updating}>
           <Modal.Header closeButton={!updating}><Modal.Title id="edit-student-title">Edit student</Modal.Title></Modal.Header>

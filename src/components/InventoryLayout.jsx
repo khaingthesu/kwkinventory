@@ -8,7 +8,7 @@ import { applyInitialBelts, applyInitialBeltSizes, applyNewStudents, students as
 import { buildInventory, initialInventory, inventoryBelts, inventorySizes } from '../data/unlabelledBelts.js'
 import { receiveBeltForStudent, undoReceivedRecord } from '../lib/ordering.js'
 import { changePromotion } from '../lib/promotions.js'
-import { addStudentToRoster, clearPostpone, setPostpone, sortStudents, updateNextBeltStock, updateStudentInRoster } from '../lib/roster.js'
+import { addStudentToRoster, clearPostpone, resetBeltStockMarks, setPostpone, sortStudents, updateNextBeltStock, updateStudentInRoster } from '../lib/roster.js'
 
 const rosterRef = doc(db, 'rosters', 'main')
 const unlabelledRef = doc(db, 'inventory', 'unlabelled')
@@ -101,6 +101,14 @@ await runTransaction(db, async (transaction) => {
     if (!snapshot.exists()) throw new Error('The roster is unavailable. Reload and try again.')
     const updated = updateNextBeltStock(snapshot.data().students, id, belt, size, value)
     transaction.update(rosterRef, { students: updated })
+})
+}
+
+async function resetAllBeltStock() {
+await runTransaction(db, async (transaction) => {
+    const snapshot = await transaction.get(rosterRef)
+    if (!snapshot.exists()) throw new Error('The roster is unavailable. Reload and try again.')
+    transaction.update(rosterRef, { students: resetBeltStockMarks(snapshot.data().students) })
 })
 }
 
@@ -242,7 +250,7 @@ setUnlabelled(null)
 setAttempt((value) => value + 1)
 }}>Retry</Button></Alert>
 if (students === null || unlabelled === null) return <p role="status">Loading students…</p>
-return <Outlet context={{ students, unlabelled, addStudent, updateStudent, removeStudent, saveNextBeltStock, receiveBelt, stockReceivedBelt, undoReceived, savePromotion, saveUnlabelledCount, assignUnlabelledBelt, postponeOrder, releaseOrder }} />
+return <Outlet context={{ students, unlabelled, addStudent, updateStudent, removeStudent, saveNextBeltStock, resetAllBeltStock, receiveBelt, stockReceivedBelt, undoReceived, savePromotion, saveUnlabelledCount, assignUnlabelledBelt, postponeOrder, releaseOrder }} />
 }
 
 export default InventoryLayout

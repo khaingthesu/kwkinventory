@@ -6,6 +6,14 @@ export function sortStudents(students) {
   }))
 }
 
+export function resetBeltStockMarks(students) {
+  return students.map((student) => {
+    const updated = { ...student }
+    delete updated.nextBeltStock
+    return updated
+  })
+}
+
 function validateStudent(students, student, excludedId) {
   const name = student.name.trim().replace(/\s+/g, ' ')
   const enteredProgram = student.program.trim().replace(/\s+/g, ' ')
