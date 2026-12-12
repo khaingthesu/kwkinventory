@@ -24,6 +24,7 @@ function normalizeBelt(value) {
 }
 
 export function getNextBelt(value = '') {
+  if (normalizeBelt(value) === 'yellow/doubleorange') return 'Yellow/Orange Belt (7th Kyu)'
   const index = beltLevels.findIndex((belt) => normalizeBelt(belt.label) === normalizeBelt(value))
   return index >= 0 ? beltLevels[index + 1]?.label || null : null
 }
@@ -67,7 +68,8 @@ function danStyle(degree) {
 }
 
 export function getBeltStyle(value = '') {
-  const level = beltLevels.find((belt) => normalizeBelt(belt.label) === normalizeBelt(value))
+  const normalized = normalizeBelt(value).replace('yellow/doubleorange', 'yellow/orange')
+  const level = beltLevels.find((belt) => normalizeBelt(belt.label) === normalized)
   if (!level) return null
   if (level.degree) return danStyle(level.degree)
   if (level.colors.length === 1) return { background: level.colors[0] }
