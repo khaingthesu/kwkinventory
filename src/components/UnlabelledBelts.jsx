@@ -194,10 +194,10 @@ function UnlabelledBelts() {
             </div>
           )}
           {waiting.length === 0 ? (
-            <p className="text-body-secondary mb-0">No student on the Belts list is waiting to be promoted into this belt at size {assign?.size}. You can still remove it from stock.</p>
+            <p className="text-body-secondary mb-0">No students need this belt at size {assign?.size} with stock marked No or Unmarked. You can still remove it from stock.</p>
           ) : (
             <>
-              <p className="small text-body-secondary">Students whose next belt is this, at this size. Selecting one marks their next belt In stock: Yes.</p>
+              <p className="small text-body-secondary">Students who need this belt and size, with stock marked No or Unmarked. Selecting one marks their next belt In stock: Yes.</p>
               <ListGroup>
                 {waiting.map((student) => (
                   <ListGroup.Item

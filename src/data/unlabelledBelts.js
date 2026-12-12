@@ -1,3 +1,5 @@
+import { getNextBeltStock } from './belts.js'
+
 // Sizes tracked for every belt level in the dojo's unassigned inventory.
 export const inventorySizes = [1, 2, 3, 4, 5, 6, 7]
 
@@ -35,14 +37,14 @@ const initialCounts = {
 
 // Students waiting for this exact belt and size: those whose NEXT belt (the belt
 // they will be promoted into) is `belt` and whose belt size matches `size`.
-// Students with no size set are excluded, since the size cannot be matched.
-// `getNextBeltFor` is passed in to avoid a circular import with belts.js.
+// Exclude students with no size or whose next belt is already in stock.
 export function studentsNeedingBelt(students, belt, size, getNextBeltFor) {
   const target = String(size)
   return students.filter((student) => {
     const studentSize = String(student.beltSize ?? '').trim()
     if (!studentSize) return false
     return getNextBeltFor(student.currentBelt) === belt && studentSize === target
+      && getNextBeltStock(student) !== 'yes'
   })
 }
 
