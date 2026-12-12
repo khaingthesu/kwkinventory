@@ -5,6 +5,7 @@ import { BrowserRouter, Link, NavLink, Navigate, Route, Routes } from 'react-rou
 import { auth } from '../firebase.js'
 import './App.css'
 import Belts from './components/belts.jsx'
+import Gi from './components/Gi.jsx'
 import InventoryLayout from './components/InventoryLayout.jsx'
 import OrderingList from './components/OrderingList.jsx'
 import SignIn from './components/SignIn.jsx'
@@ -54,6 +55,7 @@ function App() {
                 <Nav.Link as={NavLink} end eventKey="/" to="/">Belts</Nav.Link>
                 <Nav.Link as={NavLink} eventKey="/students" to="/students">Students</Nav.Link>
                 <Nav.Link as={NavLink} eventKey="/unlabelled" to="/unlabelled">Unlabelled belt</Nav.Link>
+                <Nav.Link as={NavLink} eventKey="/gi" to="/gi">GI</Nav.Link>
                 <Nav.Link as={NavLink} eventKey="/ordering" to="/ordering">Ordering List</Nav.Link>
                 <Nav.Link as="button" type="button" onClick={handleSignOut} disabled={signingOut}>
                   {signingOut ? 'Signing out…' : 'Sign out'}
@@ -73,6 +75,7 @@ function App() {
               <Route path="/belts" element={<Navigate to="/" replace />} />
               <Route path="/students" element={<Students />} />
               <Route path="/unlabelled" element={<UnlabelledBelts />} />
+              <Route path="/gi" element={<Gi />} />
               <Route path="/ordering" element={<OrderingList />} />
               <Route path="/promotions" element={<Navigate to="/" replace />} />
             </Route>
