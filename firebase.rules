@@ -27,6 +27,26 @@ service cloud.firestore {
         && request.resource.data.counts is map;
     }
 
+    // GI counts remain unset until entered; null clears a previously entered count.
+    match /inventory/gi {
+      function validCount(counts, size) {
+        return !(size in counts) || counts[size] == null
+          || (counts[size] is int && counts[size] >= 0 && counts[size] <= 999);
+      }
+      allow read: if request.auth != null;
+      allow create, update: if request.auth != null
+        && request.resource.data.keys().hasOnly(['counts'])
+        && request.resource.data.counts is map
+        && request.resource.data.counts.keys().hasOnly(['1', '2', '3', '4', '5', '6', '7'])
+        && validCount(request.resource.data.counts, '1')
+        && validCount(request.resource.data.counts, '2')
+        && validCount(request.resource.data.counts, '3')
+        && validCount(request.resource.data.counts, '4')
+        && validCount(request.resource.data.counts, '5')
+        && validCount(request.resource.data.counts, '6')
+        && validCount(request.resource.data.counts, '7');
+    }
+
     // Received orders are historical snapshots. They may be deleted to undo a
     // mistaken "Received" so the belt returns to the ordering list.
     match /orders/{orderId} {
