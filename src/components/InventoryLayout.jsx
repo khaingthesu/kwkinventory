@@ -8,6 +8,7 @@ import { applyInitialBelts, applyInitialBeltSizes, applyNewStudents, students as
 import { buildInventory, initialInventory, inventoryBelts, inventorySizes } from '../data/unlabelledBelts.js'
 import { receiveBeltForStudent, undoReceivedRecord } from '../lib/ordering.js'
 import { changePromotion } from '../lib/promotions.js'
+import { createLabelTask } from '../lib/labelling.js'
 import { addStudentToRoster, clearPostpone, resetBeltStockMarks, setPostpone, sortStudents, updateNextBeltStock, updateStudentInRoster } from '../lib/roster.js'
 
 const rosterRef = doc(db, 'rosters', 'main')
@@ -164,6 +165,7 @@ await runTransaction(db, async (transaction) => {
 // Decrements a loose belt by one. When studentId is given, also marks that
 // student's next-belt stock "Yes" (belt ready). Both writes share one transaction.
 async function assignUnlabelledBelt(belt, size, studentId) {
+const labelTaskRef = studentId ? doc(db, 'labelTasks', crypto.randomUUID()) : null
 if (!inventoryBelts.includes(belt) || !inventorySizes.includes(Number(size))) {
     throw new Error('Unknown belt or size.')
 }
@@ -187,6 +189,7 @@ await runTransaction(db, async (transaction) => {
     }
     const updatedRoster = updateNextBeltStock(roster, studentId, nextBelt, String(size), 'yes')
     transaction.update(rosterRef, { students: updatedRoster })
+    transaction.set(labelTaskRef, createLabelTask(student, belt, size))
     }
 
     if (inventorySnap.exists()) transaction.update(unlabelledRef, { counts })

@@ -92,7 +92,7 @@ function UnlabelledBelts() {
     setAssignError('')
     try {
       await assignUnlabelledBelt(assign.belt, assign.size, studentId || null)
-      setNotice(studentId ? 'Belt assigned and marked ready (In stock: Yes).' : 'Belt removed from stock.')
+      setNotice(studentId ? 'Belt assigned, marked In stock: Yes, and added to the list to label and put in the girls room.' : 'Belt removed from stock.')
       setAssign(null)
     } catch (err) {
       setAssignError(err.code ? 'Unable to save. Check your connection and publish the latest Firestore rules.' : err.message)
