@@ -21,8 +21,8 @@ function OrderingList() {
   const [receiving, setReceiving] = useState(null) // { belt, size, students: [...], index }
   // Search text for the "choose any student" picker in the receive modal.
   const [studentSearch, setStudentSearch] = useState('')
-  // Postpone modal: the group being held and the note being written.
-  const [postponing, setPostponing] = useState(null) // { belt, size, students: [...], note }
+  // Postpone modal: choose individual students within a belt/size group.
+  const [postponing, setPostponing] = useState(null) // { belt, size, students: [...], selectedIds: [...], note }
   // Editing a postponed student's note.
   const [editNote, setEditNote] = useState(null) // { id, name, belt, size, note }
 
@@ -92,16 +92,21 @@ function OrderingList() {
     }
   }
 
-  // Apply the postpone hold + note to every student in the group.
+  // Apply the hold and shared note only to the selected students.
   async function confirmPostpone() {
-    if (!postponing || busy) return
+    if (!postponing || busy || postponing.selectedIds.length === 0) return
     setBusy(true)
     setError('')
     try {
-      for (const student of postponing.students) {
+      for (const student of postponing.students.filter((student) => postponing.selectedIds.includes(student.id))) {
         await postponeOrder(student.id, postponing.belt, postponing.size, postponing.note)
+        setPostponing((previous) => ({
+          ...previous,
+          students: previous.students.filter((entry) => entry.id !== student.id),
+          selectedIds: previous.selectedIds.filter((id) => id !== student.id),
+        }))
       }
-      setNotice('Order postponed. It stays off the list until you release it.')
+      setNotice('Selected students’ orders postponed until you release them.')
       setPostponing(null)
     } catch (err) {
       setError(err.code ? 'Unable to save. Check your connection and publish the latest Firestore rules.' : err.message)
@@ -179,7 +184,7 @@ function OrderingList() {
                       onClick={() => startReceiving(order)}>Received</Button>
                     <Button variant="outline-secondary" size="sm" disabled={busy}
                       aria-label={`Postpone ${order.belt}, size ${order.size || 'not set'}`}
-                      onClick={() => { setError(''); setNotice(''); setPostponing({ belt: order.belt, size: order.size, students: order.students, note: '' }) }}>Postpone</Button>
+                      onClick={() => { setError(''); setNotice(''); setPostponing({ belt: order.belt, size: order.size, students: order.students, selectedIds: [], note: '' }) }}>Postpone</Button>
                   </div></td>
                 </tr>
               ))}</tbody>
@@ -273,13 +278,35 @@ function OrderingList() {
         </Modal.Footer>
       </Modal>
 
-      {/* Postpone the whole group with one shared note. */}
+      {/* Choose whose orders to postpone within this belt/size group. */}
       <Modal show={postponing !== null} onHide={() => { if (!busy) setPostponing(null) }} centered aria-labelledby="postpone-title">
         <Form onSubmit={(event) => { event.preventDefault(); confirmPostpone() }}>
           <Modal.Header closeButton={!busy}><Modal.Title id="postpone-title">Postpone order</Modal.Title></Modal.Header>
           <Modal.Body>
+            {error && <Alert variant="danger" role="alert">{error}</Alert>}
             {postponing && <>
               <div className="mb-3"><BeltBadge belt={postponing.belt} /><div className="small text-body-secondary mt-2">Size {postponing.size || 'not set'} · {postponing.students.length} {postponing.students.length === 1 ? 'student' : 'students'}</div></div>
+              <fieldset className="mb-3" disabled={busy}>
+                <legend className="fs-6">Select students to postpone</legend>
+                {postponing.students.map((student) => (
+                  <Form.Check
+                    key={student.id}
+                    id={`postpone-student-${student.id}`}
+                    type="checkbox"
+                    label={student.name}
+                    checked={postponing.selectedIds.includes(student.id)}
+                    onChange={(event) => {
+                      const checked = event.target.checked
+                      setPostponing((previous) => ({
+                        ...previous,
+                        selectedIds: checked
+                          ? [...previous.selectedIds, student.id]
+                          : previous.selectedIds.filter((id) => id !== student.id),
+                      }))
+                    }}
+                  />
+                ))}
+              </fieldset>
               <Form.Group controlId="postpone-note">
                 <Form.Label>Note (why is this on hold?)</Form.Label>
                 <Form.Control as="textarea" rows={3} maxLength={300} disabled={busy}
@@ -290,7 +317,7 @@ function OrderingList() {
           </Modal.Body>
           <Modal.Footer>
             <Button variant="secondary" disabled={busy} onClick={() => setPostponing(null)}>Cancel</Button>
-            <Button type="submit" disabled={busy}>{busy ? 'Saving…' : 'Postpone'}</Button>
+            <Button type="submit" disabled={busy || !postponing?.selectedIds.length}>{busy ? 'Saving…' : `Postpone selected (${postponing?.selectedIds.length || 0})`}</Button>
           </Modal.Footer>
         </Form>
       </Modal>
