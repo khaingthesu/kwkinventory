@@ -1,4 +1,4 @@
-import { getNextBelt } from '../data/belts.js'
+import { getBeltLevels, getNextBelt, getProgramGroup } from '../data/belts.js'
 
 export function sortStudents(students) {
   return [...students].sort((a, b) => a.name.localeCompare(b.name, 'en', {
@@ -18,7 +18,13 @@ function validateStudent(students, student, excludedId) {
   const name = student.name.trim().replace(/\s+/g, ' ')
   const enteredProgram = student.program.trim().replace(/\s+/g, ' ')
   const program = students.find((entry) => entry.program.toLowerCase() === enteredProgram.toLowerCase())?.program || enteredProgram
-  const currentBelt = (student.currentBelt || '').trim().replace(/\s+/g, ' ')
+  let currentBelt = (student.currentBelt || '').trim().replace(/\s+/g, ' ')
+  if (getProgramGroup(program) !== 'Existing programs') {
+    const normalize = (value) => value.toLowerCase().replace(/\bbelt\b/g, '').replace(/\s+/g, '')
+    const level = getBeltLevels(program).find((belt) => normalize(belt.label) === normalize(currentBelt || 'White'))
+    if (!level) throw new Error('Choose a belt from this program’s rank sequence.')
+    currentBelt = level.label
+  }
   const beltSize = String(student.beltSize ?? '').trim()
   if (beltSize && !/^\d{1,3}$/.test(beltSize)) throw new Error('Enter a numeric belt size (up to 3 digits), or leave it blank.')
   if (!name || !program) throw new Error('Enter a student name and program.')
@@ -40,8 +46,12 @@ export function updateStudentInRoster(students, id, changes) {
   const existing = students.find((student) => student.id === id)
   if (!existing) throw new Error('This student was removed. Close this form and refresh the roster.')
   const updated = { ...existing, ...validateStudent(students, { ...existing, ...changes }, id) }
-  if (existing.currentBelt !== updated.currentBelt) delete updated.promotion
-  if (getNextBelt(existing.currentBelt) !== getNextBelt(updated.currentBelt)
+  if (existing.currentBelt !== updated.currentBelt || existing.program !== updated.program) delete updated.promotion
+  if (existing.program !== updated.program) {
+    delete updated.nextBeltStock
+    delete updated.orderPostponed
+  }
+  if (getNextBelt(existing.currentBelt, existing.program) !== getNextBelt(updated.currentBelt, updated.program)
     || String(existing.beltSize ?? '') !== updated.beltSize) {
     delete updated.nextBeltStock
   }
@@ -51,7 +61,7 @@ export function updateStudentInRoster(students, id, changes) {
 export function updateNextBeltStock(students, id, belt, size, value) {
   const existing = students.find((student) => student.id === id)
   if (!existing) throw new Error('This student was removed. Refresh the roster.')
-  if (!belt || getNextBelt(existing.currentBelt) !== belt || String(existing.beltSize ?? '') !== size) {
+  if (!belt || getNextBelt(existing.currentBelt, existing.program) !== belt || String(existing.beltSize ?? '') !== size) {
     throw new Error('The student’s belt or size changed. Please check the row and try again.')
   }
   if (!['yes', 'no', ''].includes(value)) throw new Error('Choose Yes or No.')
@@ -67,7 +77,7 @@ export function updateNextBeltStock(students, id, belt, size, value) {
 export function setPostpone(students, id, belt, size, note, date) {
   const existing = students.find((student) => student.id === id)
   if (!existing) throw new Error('This student was removed. Refresh the roster.')
-  if (!belt || getNextBelt(existing.currentBelt) !== belt || String(existing.beltSize ?? '') !== size) {
+  if (!belt || getNextBelt(existing.currentBelt, existing.program) !== belt || String(existing.beltSize ?? '') !== size) {
     throw new Error('The student’s belt or size changed. Please check the row and try again.')
   }
   const cleanNote = String(note ?? '').trim().slice(0, 300)

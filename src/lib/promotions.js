@@ -3,7 +3,7 @@ import { getNextBelt, getNextBeltStock, getPreviousBelt } from '../data/belts.js
 export function getPromotion(student) {
   const saved = student.promotion
   if (saved && !saved.promoted && student.currentBelt === saved.from) return saved
-  return { version: saved?.version || '', from: student.currentBelt || '', to: getNextBelt(student.currentBelt) || '', ready: false, emailSent: false, promoted: false }
+  return { version: saved?.version || '', from: student.currentBelt || '', to: getNextBelt(student.currentBelt, student.program) || '', ready: false, emailSent: false, promoted: false }
 }
 
 export function changePromotion(students, id, expected, action, checked, version) {
@@ -22,11 +22,11 @@ export function changePromotion(students, id, expected, action, checked, version
     delete updated.nextBeltStock
     delete updated.orderPostponed
     updated.promotion = {
-      version, from: updated.currentBelt, to: getNextBelt(updated.currentBelt) || '', ready: false, emailSent: false, promoted: false,
+      version, from: updated.currentBelt, to: getNextBelt(updated.currentBelt, updated.program) || '', ready: false, emailSent: false, promoted: false,
       undo: { from: student.currentBelt, stock: student.nextBeltStock || null, postponed: student.orderPostponed || null },
     }
   } else if (action === 'undo') {
-    const lowerBelt = getPreviousBelt(student.currentBelt)
+    const lowerBelt = getPreviousBelt(student.currentBelt, student.program)
     if (!lowerBelt) throw new Error('No lower belt level is defined for this student.')
     updated.currentBelt = lowerBelt
     delete updated.nextBeltStock
@@ -36,10 +36,10 @@ export function changePromotion(students, id, expected, action, checked, version
       if (previous.undo.stock?.size === size) updated.nextBeltStock = { ...previous.undo.stock }
       if (previous.undo.postponed?.size === size) updated.orderPostponed = { ...previous.undo.postponed }
     }
-    updated.promotion = { version, from: updated.currentBelt, to: getNextBelt(updated.currentBelt) || '', ready: false, emailSent: false, promoted: false }
+    updated.promotion = { version, from: updated.currentBelt, to: getNextBelt(updated.currentBelt, updated.program) || '', ready: false, emailSent: false, promoted: false }
   } else if (action === 'next') {
-    if (!previous.promoted || !getNextBelt(student.currentBelt)) throw new Error('No next promotion is available.')
-    updated.promotion = { version, from: student.currentBelt, to: getNextBelt(student.currentBelt), ready: false, emailSent: false, promoted: false }
+    if (!previous.promoted || !getNextBelt(student.currentBelt, student.program)) throw new Error('No next promotion is available.')
+    updated.promotion = { version, from: student.currentBelt, to: getNextBelt(student.currentBelt, student.program), ready: false, emailSent: false, promoted: false }
   } else if (action === 'ready') {
     if (action === 'ready' && previous.promoted) throw new Error('Undo the promotion before changing readiness.')
     promotion[action] = Boolean(checked)

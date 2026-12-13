@@ -1,15 +1,17 @@
 import { useState } from 'react'
 import { Alert, Button, Form, Modal, Table } from 'react-bootstrap'
 import { useOutletContext } from 'react-router-dom'
-import { beltLevels, getBeltRank, getNextBelt, getNextBeltStock, getPreviousBelt } from '../data/belts.js'
+import { getBeltLevels, getProgramGroup, separatePrograms, getBeltRank, getNextBelt, getNextBeltStock, getPreviousBelt } from '../data/belts.js'
 import { getPromotion } from '../lib/promotions.js'
 import BeltBadge from './BeltBadge.jsx'
+import ProgramTabs from './ProgramTabs.jsx'
 
 function Belts() {
 const { students, saveNextBeltStock, resetAllBeltStock, updateStudent, removeStudent, savePromotion } = useOutletContext()
 const [confirmReset, setConfirmReset] = useState(false)
 const [resetting, setResetting] = useState(false)
 const [resetError, setResetError] = useState('')
+const [programGroup, setProgramGroup] = useState('Existing programs')
 const [search, setSearch] = useState('')
 const [stockFilter, setStockFilter] = useState('all')
 const [saving, setSaving] = useState({})
@@ -20,24 +22,25 @@ const [notice, setNotice] = useState('')
   const [editError, setEditError] = useState('')
   const [removing, setRemoving] = useState(false)
   const [selected, setSelected] = useState(null)
-const programs = [...new Set(['Junior Basic', ...students.map((student) => student.program)])].sort((a, b) => a.localeCompare(b))
+const programs = [...new Set(['Junior Basic', ...separatePrograms, ...students.map((student) => student.program)])].sort((a, b) => a.localeCompare(b))
 const query = search.trim().toLowerCase()
 // Stock filter: 'all', or match getNextBeltStock — 'yes', 'no', or '' (unmarked).
 // Students with no next belt have no stock status, so they only show under 'all'.
 const matchesStock = (student) => {
     if (stockFilter === 'all') return true
-    if (!getNextBelt(student.currentBelt)) return false
+    if (!getNextBelt(student.currentBelt, student.program)) return false
     const status = getNextBeltStock(student)
     return stockFilter === 'unmarked' ? status === '' : status === stockFilter
 }
-const visibleStudents = students
+const programStudents = students.filter((student) => getProgramGroup(student.program) === programGroup)
+const visibleStudents = programStudents
 .filter((student) =>
-`${student.name} ${student.program} ${student.currentBelt || ''} ${getNextBelt(student.currentBelt) || ''}`.toLowerCase().includes(query),
+`${student.name} ${student.program} ${student.currentBelt || ''} ${getNextBelt(student.currentBelt, student.program) || ''}`.toLowerCase().includes(query),
 )
 .filter(matchesStock)
 // Sort by belt level (lowest rank first); students on the same belt stay alphabetical.
 // A promotion changes currentBelt in Firestore, so the next load re-sorts the student.
-.sort((a, b) => getBeltRank(a.currentBelt) - getBeltRank(b.currentBelt)
+.sort((a, b) => getBeltRank(a.currentBelt, a.program) - getBeltRank(b.currentBelt, b.program)
 || a.name.localeCompare(b.name, 'en', { sensitivity: 'base', ignorePunctuation: true }))
 
 async function handleStockChange(student, value) {
@@ -46,7 +49,7 @@ async function handleStockChange(student, value) {
     setError('')
     setNotice('')
     try {
-        await saveNextBeltStock(student.id, getNextBelt(student.currentBelt), String(student.beltSize ?? ''), value)
+        await saveNextBeltStock(student.id, getNextBelt(student.currentBelt, student.program), String(student.beltSize ?? ''), value)
         setNotice(value === 'no' ? `${student.name} added to the Ordering List.` : `Stock status saved for ${student.name}.`)
     } catch (err) {
         setError(err.code ? 'Unable to save stock status. Check your connection and try again.' : err.message)
@@ -109,10 +112,10 @@ async function handleReset() {
     setResetError('')
     setNotice('')
     try {
-        await resetAllBeltStock()
+        await resetAllBeltStock(programGroup)
         setConfirmReset(false)
         setStockFilter('all')
-        setNotice('All students’ belt stock marks reset to Unmarked.')
+        setNotice(`${programGroup} belt stock marks reset to Unmarked.`)
     } catch {
         setResetError('Unable to reset belt marks. Check your connection and try again.')
     } finally {
@@ -126,6 +129,7 @@ return (
     <span className="eyebrow">KEN WA KAN</span>
     <h1 id="belts-heading">Belts Check for Promotion</h1>
     </div></div>
+    <ProgramTabs value={programGroup} onChange={setProgramGroup} />
     <div className="belt-filters">
     <Form.Group controlId="belt-search" className="student-search mb-0">
     <Form.Label>Search students, programs, or belts</Form.Label>
@@ -141,7 +145,7 @@ return (
     </Form.Select>
     </Form.Group>
     </div>
-    <p className="small text-body-secondary" role="status">Showing {visibleStudents.length} of {students.length} students</p>
+    <p className="small text-body-secondary" role="status">Showing {visibleStudents.length} of {programStudents.length} students</p>
     {error && <Alert variant="danger" role="alert">{error}</Alert>}
     {notice && <p role="status" className="text-success small">{notice}</p>}
     <Table responsive hover className="students-table">
@@ -152,10 +156,10 @@ return (
         <th scope="row">{student.name}</th><td className="mobile-hide"><span className="program-badge">{student.program}</span></td>
         <td className="mobile-hide"><BeltBadge belt={student.currentBelt} /></td>
         <td className="mobile-hide">{String(student.beltSize ?? '') || 'Not set'}</td>
-        <td className="mobile-hide">{getNextBelt(student.currentBelt)
-            ? <BeltBadge belt={getNextBelt(student.currentBelt)} />
+        <td className="mobile-hide">{getNextBelt(student.currentBelt, student.program)
+            ? <BeltBadge belt={getNextBelt(student.currentBelt, student.program)} />
             : <span className="text-body-secondary">No next belt defined</span>}</td>
-        <td>{getNextBelt(student.currentBelt) ? <>
+        <td>{getNextBelt(student.currentBelt, student.program) ? <>
             <div className="stock-checks">
                 <Form.Check type="checkbox" id={`stock-yes-${student.id}`} label="Yes"
                     aria-label={`Next belt in stock for ${student.name}`}
@@ -171,7 +175,7 @@ return (
         <td className="mobile-hide"><Form.Check type="checkbox" aria-label={`Promotion email sent for ${student.name}`}
             checked={getPromotion(student).emailSent} disabled={Boolean(saving[student.id]) || (!getPromotion(student).emailSent && !getPromotion(student).to)}
             onChange={(event) => handleEmailChange(student, event.target.checked)} />
-            {getPreviousBelt(student.currentBelt) && <Button variant="outline-secondary" size="sm" className="mt-2"
+            {getPreviousBelt(student.currentBelt, student.program) && <Button variant="outline-secondary" size="sm" className="mt-2"
                 disabled={Boolean(saving[student.id])} aria-label={`Move ${student.name} down one belt level`}
                 onClick={() => handleEmailChange(student, true, 'undo')}>Level down</Button>}
         </td>
@@ -191,13 +195,13 @@ return (
     </Table>
     <div className="mt-4 pt-3 border-top">
       <Button variant="outline-danger" disabled={resetting || students.length === 0 || Object.values(saving).some(Boolean)}
-        onClick={() => { setResetError(''); setConfirmReset(true) }}>Reset all belt marks</Button>
+        onClick={() => { setResetError(''); setConfirmReset(true) }}>Reset program belt marks</Button>
     </div>
       <Modal show={confirmReset} onHide={() => { if (!resetting) setConfirmReset(false) }} centered aria-labelledby="reset-belts-title">
-        <Modal.Header closeButton={!resetting}><Modal.Title id="reset-belts-title">Reset all belt marks?</Modal.Title></Modal.Header>
+        <Modal.Header closeButton={!resetting}><Modal.Title id="reset-belts-title">Reset program belt marks?</Modal.Title></Modal.Header>
         <Modal.Body>
           {resetError && <Alert variant="danger" role="alert">{resetError}</Alert>}
-          <p>This clears the In stock Yes/No marks for every student, including students hidden by your search or filter. Their stock status will become Unmarked and their active orders will leave the Ordering List until marked No again.</p>
+          <p>This clears the In stock Yes/No marks for every student in {programGroup}, including students hidden by your search or filter. Their stock status will become Unmarked and their active orders will leave the Ordering List until marked No again.</p>
           <p className="mb-0">Current belts, promotion email records, postponed orders, and inventory counts will stay unchanged.</p>
         </Modal.Body>
         <Modal.Footer>
@@ -222,7 +226,7 @@ return (
             <Form.Group controlId="edit-student-belt">
               <Form.Label>Current belt</Form.Label>
               <Form.Control list="edit-belt-options" maxLength={80} disabled={updating} value={editing?.currentBelt || ''} onChange={(event) => setEditing({ ...editing, currentBelt: event.target.value })} placeholder="Choose or enter a belt" />
-              <datalist id="edit-belt-options">{beltLevels.map((belt) => <option key={belt.label} value={belt.label} />)}</datalist>
+              <datalist id="edit-belt-options">{getBeltLevels(editing?.program).map((belt) => <option key={belt.label} value={belt.label} />)}</datalist>
               {editing?.currentBelt && <div className="mt-2"><BeltBadge belt={editing.currentBelt} /></div>}
                 </Form.Group>
             <Form.Group controlId="edit-student-size" className="mt-3">

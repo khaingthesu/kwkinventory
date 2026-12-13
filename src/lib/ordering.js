@@ -1,4 +1,4 @@
-import { beltLevels, getNextBelt, getNextBeltStock } from '../data/belts.js'
+import { getBeltRank, getProgramGroup, getNextBelt, getNextBeltStock } from '../data/belts.js'
 
 const isIsoDay = (value) => /^\d{4}-\d{2}-\d{2}$/.test(value)
   && !Number.isNaN(Date.parse(value)) && new Date(value).toISOString().slice(0, 10) === value
@@ -13,7 +13,7 @@ export function receiveBeltForStudent(students, belt, size, studentId, receivedD
   if (!isIsoDay(receivedDate)) throw new Error('A valid received date is required.')
   const student = students.find((entry) => entry.id === studentId)
   if (!student) throw new Error('That student was removed. Refresh and try again.')
-  const matchesNext = getNextBelt(student.currentBelt) === belt
+  const matchesNext = getNextBelt(student.currentBelt, student.program) === belt
     && String(student.beltSize ?? '') === size
   const updated = matchesNext
     ? students.map((entry) => entry.id === studentId
@@ -46,7 +46,7 @@ export function undoReceivedRecord(students, record) {
   const ids = new Set((record.students || []).map((entry) => entry.id))
   return students.map((student) => {
     if (!ids.has(student.id)) return student
-    if (getNextBelt(student.currentBelt) !== record.belt
+    if (getNextBelt(student.currentBelt, student.program) !== record.belt
       || String(student.beltSize ?? '') !== record.size) return student
     return { ...student, nextBeltStock: { belt: record.belt, size: record.size, value: 'no' } }
   })
@@ -57,7 +57,7 @@ export function undoReceivedRecord(students, record) {
 // clears it automatically, so a stale hold never silently suppresses an order.
 export function getPostpone(student) {
   const hold = student.orderPostponed
-  const belt = getNextBelt(student.currentBelt)
+  const belt = getNextBelt(student.currentBelt, student.program)
   if (hold && belt && hold.belt === belt && hold.size === String(student.beltSize ?? '')) return hold
   return null
 }
@@ -66,15 +66,28 @@ export function isPostponed(student) {
   return getPostpone(student) !== null
 }
 
+export function formatOrderEmail(orders) {
+  const headers = ['Belt rank', 'Size', 'Count']
+  const rows = orders.map((order) => [
+    order.belt.replace(/\s*\(\d+(?:st|nd|rd|th) Kyu\)/gi, '').trim(),
+    order.size || 'Size needed',
+    String(order.quantity),
+  ])
+  const widths = headers.map((header, index) => Math.max(header.length, ...rows.map((row) => row[index].length)))
+  const formatRow = (row) => row.map((cell, index) => cell.padEnd(widths[index])).join(' | ').trimEnd()
+  return [formatRow(headers), widths.map((width) => '-'.repeat(width)).join('-+-'), ...rows.map(formatRow)].join('\n')
+}
+
 export function buildOrderingList(students) {
   const groups = new Map()
   for (const student of students) {
     if (getNextBeltStock(student) !== 'no') continue
     if (isPostponed(student)) continue
-    const belt = getNextBelt(student.currentBelt)
+    const belt = getNextBelt(student.currentBelt, student.program)
     const size = String(student.beltSize ?? '')
-    const key = JSON.stringify([belt, size])
-    if (!groups.has(key)) groups.set(key, { key, belt, size, students: [], quantity: 0 })
+    const program = getProgramGroup(student.program)
+    const key = JSON.stringify([program, belt, size])
+    if (!groups.has(key)) groups.set(key, { key, program, belt, size, students: [], quantity: 0 })
     const group = groups.get(key)
     group.students.push({ id: student.id, name: student.name })
     group.quantity += 1
@@ -83,7 +96,7 @@ export function buildOrderingList(students) {
     ...group,
     students: group.students.sort((a, b) => a.name.localeCompare(b.name, 'en', { ignorePunctuation: true, sensitivity: 'base' })),
   })).sort((a, b) => {
-    const rank = beltLevels.findIndex((belt) => belt.label === a.belt) - beltLevels.findIndex((belt) => belt.label === b.belt)
+    const rank = getBeltRank(a.belt, a.program) - getBeltRank(b.belt, b.program)
     if (rank) return rank
     if (!a.size) return b.size ? 1 : 0
     if (!b.size) return -1
@@ -110,7 +123,7 @@ export function buildPostponedList(students) {
     })
     .filter(Boolean)
     .sort((a, b) => {
-      const rank = beltLevels.findIndex((belt) => belt.label === a.belt) - beltLevels.findIndex((belt) => belt.label === b.belt)
+      const rank = getBeltRank(a.belt, a.program) - getBeltRank(b.belt, b.program)
       if (rank) return rank
       if (a.size !== b.size) {
         if (!a.size) return 1

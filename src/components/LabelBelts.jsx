@@ -5,7 +5,7 @@ import { useOutletContext } from 'react-router-dom'
 import { db } from '../../firebase.js'
 import { completionDate } from '../lib/labelling.js'
 import BeltBadge from './BeltBadge.jsx'
-import { beltLevels } from '../data/belts.js'
+import { beltLevels, juniorBeltLevels } from '../data/belts.js'
 
 function LabelBelts() {
   const { students } = useOutletContext()
@@ -150,7 +150,7 @@ function LabelBelts() {
               <Form.Label>Belt to label</Form.Label>
               <Form.Control required maxLength={80} list="label-belt-options" disabled={editBusy} value={editing?.belt || ''}
                 onChange={(event) => setEditing({ ...editing, belt: event.target.value })} />
-              <datalist id="label-belt-options">{beltLevels.map((belt) => <option key={belt.label} value={belt.label} />)}</datalist>
+              <datalist id="label-belt-options">{[...beltLevels, ...juniorBeltLevels].map((belt) => <option key={belt.label} value={belt.label} />)}</datalist>
             </Form.Group>
             <Form.Group controlId="label-size">
               <Form.Label>Size</Form.Label>

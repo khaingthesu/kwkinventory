@@ -2,8 +2,10 @@ import { useState } from 'react'
 import { Alert, Badge, Button, Form, ListGroup, Modal, Tab, Table, Tabs } from 'react-bootstrap'
 import { Link, useOutletContext } from 'react-router-dom'
 import { inventoryBelts, inventorySizes } from '../data/unlabelledBelts.js'
-import { buildOrderingList, buildPostponedList } from '../lib/ordering.js'
+import { buildOrderingList, buildPostponedList, formatOrderEmail } from '../lib/ordering.js'
 import BeltBadge from './BeltBadge.jsx'
+import ProgramTabs from './ProgramTabs.jsx'
+import { getProgramGroup } from '../data/belts.js'
 import OrderHistory from './OrderHistory.jsx'
 
 // A belt+size can go to loose stock only if the Unlabelled tab tracks it.
@@ -13,9 +15,12 @@ function stockable(belt, size) {
 
 function OrderingList() {
   const { students, receiveBelt, stockReceivedBelt, undoReceived, postponeOrder, releaseOrder } = useOutletContext()
+  const [programGroup, setProgramGroup] = useState('Existing programs')
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
   const [notice, setNotice] = useState('')
+  const [showEmail, setShowEmail] = useState(false)
+  const [copyStatus, setCopyStatus] = useState('')
 
   // Receiving walks one belt at a time through a group: a queue of pending belts.
   const [receiving, setReceiving] = useState(null) // { belt, size, students: [...], index }
@@ -26,12 +31,23 @@ function OrderingList() {
   // Editing a postponed student's note.
   const [editNote, setEditNote] = useState(null) // { id, name, belt, size, note }
 
-  const orders = buildOrderingList(students)
-  const postponed = buildPostponedList(students)
+  const programStudents = students.filter((student) => getProgramGroup(student.program) === programGroup)
+  const orders = buildOrderingList(programStudents)
+  const postponed = buildPostponedList(programStudents)
+  const emailText = formatOrderEmail(orders)
   const total = orders.reduce((sum, order) => sum + order.quantity, 0)
   const missingSizes = orders.filter((order) => !order.size).reduce((sum, order) => sum + order.quantity, 0)
 
   const current = receiving ? receiving.students[receiving.index] : null
+
+  async function copyEmail() {
+    try {
+      await navigator.clipboard.writeText(emailText)
+      setCopyStatus('Copied. Paste into your email.')
+    } catch {
+      setCopyStatus('Select the text below and copy it to paste into your email.')
+    }
+  }
 
   function startReceiving(order) {
     setError('')
@@ -44,7 +60,7 @@ function OrderingList() {
   const query = studentSearch.trim().toLowerCase()
   const waitingIds = new Set(receiving ? receiving.students.map((s) => s.id) : [])
   const otherStudents = receiving
-    ? students
+    ? programStudents
       .filter((student) => !waitingIds.has(student.id))
       .filter((student) => !query
         || `${student.name} ${student.program} ${student.currentBelt || ''}`.toLowerCase().includes(query))
@@ -156,8 +172,11 @@ function OrderingList() {
       {error && <Alert variant="danger" role="alert">{error}</Alert>}
       {notice && <p role="status" className="text-success small">{notice}</p>}
 
+      <ProgramTabs value={programGroup} onChange={setProgramGroup} />
       <Tabs defaultActiveKey="to-order" className="mb-3">
         <Tab eventKey="to-order" title={`To order (${orders.length})`}>
+          {orders.length > 0 && <Button variant="outline-primary" className="mb-3"
+            onClick={() => { setCopyStatus(''); setShowEmail(true) }}>Copy for email</Button>}
           {missingSizes > 0 && <Alert variant="warning" className="mt-3">
             {missingSizes} {missingSizes === 1 ? 'student missing a belt size.' : 'students missing belt sizes.'}
           </Alert>}
@@ -225,6 +244,23 @@ function OrderingList() {
           <OrderHistory onUndo={undoReceived} />
         </Tab>
       </Tabs>
+
+      <Modal show={showEmail} onHide={() => setShowEmail(false)} centered size="lg" aria-labelledby="email-order-title">
+        <Modal.Header closeButton><Modal.Title id="email-order-title">Order for email</Modal.Title></Modal.Header>
+        <Modal.Body>
+          <Form.Group controlId="email-order-text">
+            <Form.Label>Belt rank, size, and count</Form.Label>
+            <Form.Control as="textarea" readOnly value={emailText} rows={Math.min(18, orders.length + 3)}
+              className="font-monospace" style={{ whiteSpace: 'pre', overflowWrap: 'normal' }}
+              onFocus={(event) => event.target.select()} />
+          </Form.Group>
+          {copyStatus && <p role="status" className="mt-3 mb-0">{copyStatus}</p>}
+        </Modal.Body>
+        <Modal.Footer>
+          <Button variant="secondary" onClick={() => setShowEmail(false)}>Close</Button>
+          <Button onClick={copyEmail} disabled={orders.length === 0}>Copy plain text</Button>
+        </Modal.Footer>
+      </Modal>
 
       {/* Receive one belt at a time: assign to a waiting student or add to stock. */}
       <Modal show={receiving !== null} onHide={() => { if (!busy) setReceiving(null) }} centered aria-labelledby="receive-title">

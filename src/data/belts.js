@@ -19,31 +19,54 @@ export const beltLevels = [
   { label: 'Rokkudan (6th Degree Black Belt)', colors: ['#222222'], degree: 6 },
 ]
 
+export const separatePrograms = ['Tiny Tiger', 'Ninja Skill']
+
+export const juniorBeltLevels = [
+  { label: 'White Belt', colors: ['#ffffff'] },
+  ...['Yellow', 'Orange', 'Green', 'Brown'].map((color, index) => ({
+    label: `White/${color} Belt`, colors: ['#ffffff', ['#f5d344', '#ff972c', '#246c35', '#a56130'][index]],
+  })),
+  ...['Yellow', 'Orange', 'Green', 'Brown'].map((color, index) => ({
+    label: `White/Double ${color} Belt`, colors: ['#ffffff', ['#f5d344', '#ff972c', '#246c35', '#a56130'][index]], double: true,
+  })),
+]
+
+export function getProgramGroup(program = '') {
+  return separatePrograms.find((name) => name.toLowerCase() === program.trim().toLowerCase()) || 'Existing programs'
+}
+
+export function getBeltLevels(program) {
+  return getProgramGroup(program) === 'Existing programs' ? beltLevels : juniorBeltLevels
+}
+
 function normalizeBelt(value) {
   return value.toLowerCase().split('(')[0].replace(/\bbelt\b/g, '').replace(/\s+/g, '').trim()
 }
 
-export function getNextBelt(value = '') {
-  if (normalizeBelt(value) === 'yellow/doubleorange') return 'Yellow/Orange Belt (7th Kyu)'
-  const index = beltLevels.findIndex((belt) => normalizeBelt(belt.label) === normalizeBelt(value))
-  return index >= 0 ? beltLevels[index + 1]?.label || null : null
+export function getNextBelt(value = '', program) {
+  const levels = getBeltLevels(program)
+  if (levels === beltLevels && normalizeBelt(value) === 'yellow/doubleorange') return 'Yellow/Orange Belt (7th Kyu)'
+  const index = levels.findIndex((belt) => normalizeBelt(belt.label) === normalizeBelt(value))
+  return index >= 0 ? levels[index + 1]?.label || null : null
 }
 
-export function getPreviousBelt(value = '') {
-  const index = beltLevels.findIndex((belt) => normalizeBelt(belt.label) === normalizeBelt(value))
-  return index > 0 ? beltLevels[index - 1].label : null
+export function getPreviousBelt(value = '', program) {
+  const levels = getBeltLevels(program)
+  const index = levels.findIndex((belt) => normalizeBelt(belt.label) === normalizeBelt(value))
+  return index > 0 ? levels[index - 1].label : null
 }
 
 // Rank of a belt in the official progression (White = 0, Shodan highest).
 // Unknown or unset belts sort after every known belt.
-export function getBeltRank(value = '') {
-  const index = beltLevels.findIndex((belt) => normalizeBelt(belt.label) === normalizeBelt(value))
-  return index >= 0 ? index : beltLevels.length
+export function getBeltRank(value = '', program) {
+  const levels = getBeltLevels(program)
+  const index = levels.findIndex((belt) => normalizeBelt(belt.label) === normalizeBelt(value))
+  return index >= 0 ? index : levels.length
 }
 
 export function getNextBeltStock(student) {
   const stock = student.nextBeltStock
-  const nextBelt = getNextBelt(student.currentBelt)
+  const nextBelt = getNextBelt(student.currentBelt, student.program)
   return nextBelt && stock?.belt === nextBelt && stock.size === String(student.beltSize ?? '')
     && ['yes', 'no'].includes(stock.value) ? stock.value : ''
 }
@@ -69,9 +92,10 @@ function danStyle(degree) {
 
 export function getBeltStyle(value = '') {
   const normalized = normalizeBelt(value).replace('yellow/doubleorange', 'yellow/orange')
-  const level = beltLevels.find((belt) => normalizeBelt(belt.label) === normalized)
+  const level = [...beltLevels, ...juniorBeltLevels].find((belt) => normalizeBelt(belt.label) === normalized)
   if (!level) return null
   if (level.degree) return danStyle(level.degree)
+  if (level.double) return { background: `linear-gradient(to bottom, #ffffff 0 20%, ${level.colors[1]} 20% 40%, #ffffff 40% 60%, ${level.colors[1]} 60% 80%, #ffffff 80%)` }
   if (level.colors.length === 1) return { background: level.colors[0] }
   return { background: `linear-gradient(to bottom, ${level.colors[0]} 0 50%, ${level.colors[1]} 50% 100%)` }
 }

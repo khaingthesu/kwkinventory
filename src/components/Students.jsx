@@ -2,7 +2,7 @@ import { useState } from 'react'
 import { Alert, Button, Form } from 'react-bootstrap'
 import { useOutletContext } from 'react-router-dom'
 import BeltBadge from './BeltBadge.jsx'
-import { beltLevels } from '../data/belts.js'
+import { getBeltLevels, separatePrograms } from '../data/belts.js'
 
 function Students() {
   const { students, addStudent } = useOutletContext()
@@ -13,7 +13,7 @@ function Students() {
   const [saving, setSaving] = useState(false)
   const [error, setError] = useState('')
   const [notice, setNotice] = useState('')
-  const programs = [...new Set(['Junior Basic', ...students.map((student) => student.program)])]
+  const programs = [...new Set(['Junior Basic', ...separatePrograms, ...students.map((student) => student.program)])]
     .sort((a, b) => a.localeCompare(b))
 
   async function handleAdd(event) {
@@ -55,7 +55,7 @@ function Students() {
         <Form.Group controlId="new-student-belt">
           <Form.Label>Current belt</Form.Label>
           <Form.Control list="new-belt-options" value={currentBelt} onChange={(event) => setCurrentBelt(event.target.value)} maxLength={80} disabled={saving} placeholder="Choose or enter a belt" />
-          <datalist id="new-belt-options">{beltLevels.map((belt) => <option key={belt.label} value={belt.label} />)}</datalist>
+          <datalist id="new-belt-options">{getBeltLevels(program).map((belt) => <option key={belt.label} value={belt.label} />)}</datalist>
           {currentBelt && <div className="mt-2"><BeltBadge belt={currentBelt} /></div>}
         </Form.Group>
         <Form.Group controlId="new-student-size">

@@ -1,3 +1,5 @@
+import { getNextBelt } from './belts.js'
+
 const juniorBasicNames = [
   'Joshua Namer',
   'Italo Rivero',
@@ -202,6 +204,47 @@ const adultTeenBBC = [
   ['Michelle Gay', 'Rokkudan (6th Degree Black Belt)', '5'],
 ]
 
+// Tiny Tiger roster: Belt 1 is White/Yellow in this program's progression.
+const tinyTiger = [
+  ['Francesca (Frankie) Butterfield', 'White Belt', '1'],
+  ['Nina Doulamis', 'White Belt', '1'],
+  ['Daniel Baldwin', 'White Belt', '1'],
+  ['Harry Baxter', 'White Belt', '1'],
+  ['Rylan Roche', 'White Belt', '1'],
+  ['Aiden Zaman', 'White Belt', '1'],
+  ['Milo Attardi-Nguyen', 'White Belt', '0'],
+  ['Henry Greenhaus', 'White Belt', '1'],
+  ['Theo Czebiniak', 'White Belt', '0'],
+  ['Jack DeBolt Trygstad', 'White Belt', '0'],
+  ['Sloane Hancock', 'White Belt', '0'],
+  ['Owen Felder', 'White Belt', '1'],
+  ['Theo Felder', 'White Belt', '1'],
+  ['Alice Upham', 'White Belt', '0'],
+  ['Noor Dennett', 'White Belt', ''],
+  ['Walter Parzanese', 'White Belt', '1'],
+  ['Kaiwei Cui-Miller', 'White Belt', ''],
+  ['Asher Hodgdon', 'White Belt', ''],
+  ['Maggie (Margaret) Hall', 'White/Yellow Belt', '1'],
+  ['Madison Berry', 'White/Yellow Belt', '1'],
+  ['Theodore (Teddy) Martuscello', 'White/Yellow Belt', '1'],
+  ['Rory Mavrovitis', 'White/Yellow Belt', '1'],
+]
+
+// Ninja Skill roster: [name, current belt, belt size, explicitly marked to order].
+// The source's first checkbox column is unlabelled, so it is not imported.
+const ninjaSkill = [
+  ['Emerson Oldman', 'White Belt', '1', false],
+  ['Jayden Shekhtman', 'White Belt', '2', true],
+  ['Troy Lee', 'White Belt', '1', false],
+  ['Oliver Shaskus', 'White Belt', '1', false],
+  ['Louisa (LuLu) Rose Crossland', 'White Belt', '1', false],
+  ['Pari Krishnaswamy', 'White Belt', '1', false],
+  ['Asa Chao', 'White/Yellow Belt', '0', true],
+  ['Stella Truslow', 'White/Yellow Belt', '1', false],
+  ['Freddie Mann', 'White/Yellow Belt', '1', false],
+  ['Elise (Mei Mei) Ansel', 'White/Green Belt', '1', false],
+]
+
 const makeId = (name) =>
   name.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '')
 
@@ -245,11 +288,34 @@ const adultTeenBBCStudents = adultTeenBBC.map(([name, currentBelt, beltSize]) =>
   initialBeltSizeImported: true,
 }))
 
+const tinyTigerStudents = tinyTiger.map(([name, currentBelt, beltSize]) => ({
+  id: `tiny-tiger-${makeId(name)}`,
+  name,
+  program: 'Tiny Tiger',
+  currentBelt,
+  initialBeltImported: true,
+  beltSize,
+  initialBeltSizeImported: true,
+}))
+
+const ninjaSkillStudents = ninjaSkill.map(([name, currentBelt, beltSize, toOrder]) => ({
+  id: `ninja-skill-${makeId(name)}`,
+  name,
+  program: 'Ninja Skill',
+  currentBelt,
+  initialBeltImported: true,
+  beltSize,
+  initialBeltSizeImported: true,
+  ...(toOrder ? { nextBeltStock: { belt: getNextBelt(currentBelt, 'Ninja Skill'), size: beltSize, value: 'no' } } : {}),
+}))
+
 export const students = [
   ...juniorBasicStudents,
   ...juniorBlackBeltStudents,
   ...adultTeenBasicStudents,
   ...adultTeenBBCStudents,
+  ...tinyTigerStudents,
+  ...ninjaSkillStudents,
 ].sort((a, b) =>
   a.name.localeCompare(b.name, 'en', { sensitivity: 'base', ignorePunctuation: true }),
 )
@@ -258,6 +324,14 @@ export const students = [
 // are never auto-added again, so later removals stick. The first batch below is
 // the Junior Black Belt Course import; add a new entry for each future import.
 export const seedBatches = [
+  {
+    id: 'ninja-skill-2026-12-12',
+    ids: ninjaSkillStudents.map((student) => student.id),
+  },
+  {
+    id: 'tiny-tiger-2026-12-12',
+    ids: tinyTigerStudents.map((student) => student.id),
+  },
   {
     id: 'junior-black-belt-course-2026-12-10',
     ids: juniorBlackBeltStudents.map((student) => student.id),

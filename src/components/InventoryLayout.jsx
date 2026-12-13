@@ -3,7 +3,7 @@ import { useEffect, useState } from 'react'
 import { Alert, Button } from 'react-bootstrap'
 import { Outlet } from 'react-router-dom'
 import { db } from '../../firebase.js'
-import { getNextBelt, getNextBeltStock } from '../data/belts.js'
+import { getProgramGroup, getNextBelt, getNextBeltStock } from '../data/belts.js'
 import { applyInitialBelts, applyInitialBeltSizes, applyNewStudents, students as initialStudents, seedBatches } from '../data/students.js'
 import { buildInventory, initialInventory, inventoryBelts, inventorySizes } from '../data/unlabelledBelts.js'
 import { receiveBeltForStudent, undoReceivedRecord } from '../lib/ordering.js'
@@ -105,11 +105,11 @@ await runTransaction(db, async (transaction) => {
 })
 }
 
-async function resetAllBeltStock() {
+async function resetAllBeltStock(programGroup) {
 await runTransaction(db, async (transaction) => {
     const snapshot = await transaction.get(rosterRef)
     if (!snapshot.exists()) throw new Error('The roster is unavailable. Reload and try again.')
-    transaction.update(rosterRef, { students: resetBeltStockMarks(snapshot.data().students) })
+    transaction.update(rosterRef, { students: snapshot.data().students.map((student) => getProgramGroup(student.program) === programGroup ? resetBeltStockMarks([student])[0] : student) })
 })
 }
 
@@ -186,7 +186,7 @@ await runTransaction(db, async (transaction) => {
     if (getNextBeltStock(student) === 'yes') {
         throw new Error('This student’s next belt is already in stock. Choose another student.')
     }
-    const nextBelt = getNextBelt(student.currentBelt)
+    const nextBelt = getNextBelt(student.currentBelt, student.program)
     if (nextBelt !== belt || String(student.beltSize ?? '') !== String(size)) {
         throw new Error('This student no longer needs that belt. Refresh and try again.')
     }

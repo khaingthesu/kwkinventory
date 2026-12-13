@@ -43,7 +43,7 @@ export function studentsNeedingBelt(students, belt, size, getNextBeltFor) {
   return students.filter((student) => {
     const studentSize = String(student.beltSize ?? '').trim()
     if (!studentSize) return false
-    return getNextBeltFor(student.currentBelt) === belt && studentSize === target
+    return getNextBeltFor(student.currentBelt, student.program) === belt && studentSize === target
       && getNextBeltStock(student) !== 'yes'
   })
 }
