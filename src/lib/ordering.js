@@ -67,15 +67,10 @@ export function isPostponed(student) {
 }
 
 export function formatOrderEmail(orders) {
-  const headers = ['Belt rank', 'Size', 'Count']
-  const rows = orders.map((order) => [
-    order.belt.replace(/\s*\(\d+(?:st|nd|rd|th) Kyu\)/gi, '').trim(),
-    order.size || 'Size needed',
-    String(order.quantity),
-  ])
-  const widths = headers.map((header, index) => Math.max(header.length, ...rows.map((row) => row[index].length)))
-  const formatRow = (row) => row.map((cell, index) => cell.padEnd(widths[index])).join(' | ').trimEnd()
-  return [formatRow(headers), widths.map((width) => '-'.repeat(width)).join('-+-'), ...rows.map(formatRow)].join('\n')
+  return orders.map((order) => {
+    const belt = order.belt.replace(/\s*\(\d+(?:st|nd|rd|th) Kyu\)/gi, '').trim()
+    return `${belt} — Size: ${order.size || 'Size needed'} — Count: ${order.quantity}`
+  }).join('\n')
 }
 
 export function buildOrderingList(students) {

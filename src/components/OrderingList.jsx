@@ -251,7 +251,6 @@ function OrderingList() {
           <Form.Group controlId="email-order-text">
             <Form.Label>Belt rank, size, and count</Form.Label>
             <Form.Control as="textarea" readOnly value={emailText} rows={Math.min(18, orders.length + 3)}
-              className="font-monospace" style={{ whiteSpace: 'pre', overflowWrap: 'normal' }}
               onFocus={(event) => event.target.select()} />
           </Form.Group>
           {copyStatus && <p role="status" className="mt-3 mb-0">{copyStatus}</p>}
