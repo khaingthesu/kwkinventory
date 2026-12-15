@@ -16,6 +16,7 @@ const signInErrors = {
 }
 
 function SignIn() {
+ //first define the state variables for email, password, error message, and submitting status
 const [email, setEmail] = useState('')
 const [password, setPassword] = useState('')
 const [error, setError] = useState('')

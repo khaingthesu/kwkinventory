@@ -37,7 +37,11 @@ service cloud.firestore {
       allow create, update: if request.auth != null
         && request.resource.data.keys().hasOnly(['counts'])
         && request.resource.data.counts is map
-        && request.resource.data.counts.keys().hasOnly(['1', '2', '3', '4', '5', '6', '7'])
+        && request.resource.data.counts.keys().hasOnly(['0000', '000', '00', '0', '1', '2', '3', '4', '5', '6', '7'])
+        && validCount(request.resource.data.counts, '0000')
+        && validCount(request.resource.data.counts, '000')
+        && validCount(request.resource.data.counts, '00')
+        && validCount(request.resource.data.counts, '0')
         && validCount(request.resource.data.counts, '1')
         && validCount(request.resource.data.counts, '2')
         && validCount(request.resource.data.counts, '3')
