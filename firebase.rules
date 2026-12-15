@@ -1,113 +1,143 @@
 rules_version = '2';
 
 service cloud.firestore {
-  match /databases/{database}/documents {
-    // Shared inventory: any signed-in user can manage belt records.
-    match /belts/{beltId} {
-      allow read, write: if request.auth != null;
-    }
+match /databases/{database}/documents {
+// Shared inventory: any signed-in user can manage belt records.
+match /belts/{beltId} {
+    allow read, write: if request.auth != null;
+}
 
-    // Shared student roster. Removing a student updates this list;
-    // deleting the whole document is intentionally disallowed.
-    match /rosters/main {
-      allow read: if request.auth != null;
-      allow create, update: if request.auth != null
-        && request.resource.data.keys().hasOnly(['students', 'appliedBatches'])
-        && request.resource.data.students is list
-        && request.resource.data.students.size() <= 2000
-        && (!request.resource.data.keys().hasAny(['appliedBatches'])
-          || request.resource.data.appliedBatches is list);
-    }
+// Shared student roster. Removing a student updates this list;
+// deleting the whole document is intentionally disallowed.
+match /rosters/main {
+    allow read: if request.auth != null;
+    allow create, update: if request.auth != null
+    && request.resource.data.keys().hasOnly(['students', 'appliedBatches'])
+    && request.resource.data.students is list
+    && request.resource.data.students.size() <= 2000
+    && (!request.resource.data.keys().hasAny(['appliedBatches'])
+        || request.resource.data.appliedBatches is list);
+}
 
-    // Loose-belt (unassigned) inventory counts, edited in the Unlabelled belt tab.
-    match /inventory/unlabelled {
-      allow read: if request.auth != null;
-      allow create, update: if request.auth != null
-        && request.resource.data.keys().hasOnly(['counts'])
-        && request.resource.data.counts is map;
-    }
+// Loose-belt (unassigned) inventory counts, edited in the Unlabelled belt tab.
+match /inventory/unlabelled {
+    allow read: if request.auth != null;
+    allow create, update: if request.auth != null
+    && request.resource.data.keys().hasOnly(['counts'])
+    && request.resource.data.counts is map;
+}
 
-    // GI counts remain unset until entered; null clears a previously entered count.
-    match /inventory/gi {
-      function validCount(counts, size) {
-        return !(size in counts) || counts[size] == null
-          || (counts[size] is int && counts[size] >= 0 && counts[size] <= 999);
-      }
-      allow read: if request.auth != null;
-      allow create, update: if request.auth != null
-        && request.resource.data.keys().hasOnly(['counts'])
-        && request.resource.data.counts is map
-        && request.resource.data.counts.keys().hasOnly(['0000', '000', '00', '0', '1', '2', '3', '4', '5', '6', '7'])
-        && validCount(request.resource.data.counts, '0000')
-        && validCount(request.resource.data.counts, '000')
-        && validCount(request.resource.data.counts, '00')
-        && validCount(request.resource.data.counts, '0')
-        && validCount(request.resource.data.counts, '1')
-        && validCount(request.resource.data.counts, '2')
-        && validCount(request.resource.data.counts, '3')
-        && validCount(request.resource.data.counts, '4')
-        && validCount(request.resource.data.counts, '5')
-        && validCount(request.resource.data.counts, '6')
-        && validCount(request.resource.data.counts, '7');
+// GI counts remain unset until entered; null clears a previously entered count.
+match /inventory/gi {
+    function validCount(counts, size) {
+    return !(size in counts) || counts[size] == null
+        || (counts[size] is int && counts[size] >= 0 && counts[size] <= 999);
     }
+    allow read: if request.auth != null;
+    allow create, update: if request.auth != null
+    && request.resource.data.keys().hasOnly(['counts'])
+    && request.resource.data.counts is map
+    && request.resource.data.counts.keys().hasOnly(['0000', '000', '00', '0', '1', '2', '3', '4', '5', '6', '7'])
+    && validCount(request.resource.data.counts, '0000')
+    && validCount(request.resource.data.counts, '000')
+    && validCount(request.resource.data.counts, '00')
+    && validCount(request.resource.data.counts, '0')
+    && validCount(request.resource.data.counts, '1')
+    && validCount(request.resource.data.counts, '2')
+    && validCount(request.resource.data.counts, '3')
+    && validCount(request.resource.data.counts, '4')
+    && validCount(request.resource.data.counts, '5')
+    && validCount(request.resource.data.counts, '6')
+    && validCount(request.resource.data.counts, '7');
+}
 
-    // Received orders are historical snapshots. They may be deleted to undo a
-    // mistaken "Received" so the belt returns to the ordering list.
-    match /orders/{orderId} {
-      allow read: if request.auth != null;
-      allow delete: if request.auth != null;
-      allow create: if request.auth != null
-        && request.resource.data.keys().hasOnly(['belt', 'size', 'quantity', 'students', 'receivedDate', 'status', 'setStockYes'])
-        && request.resource.data.belt is string
-        && request.resource.data.size is string
-        && request.resource.data.students is list
-        && request.resource.data.quantity is int
-        && request.resource.data.quantity > 0
-        && request.resource.data.quantity == request.resource.data.students.size()
-        && request.resource.data.receivedDate is string
-        && request.resource.data.receivedDate.matches('^[0-9]{4}-[0-9]{2}-[0-9]{2}$')
-        && request.resource.data.status == 'received'
-        && (!request.resource.data.keys().hasAny(['setStockYes']) || request.resource.data.setStockYes is bool);
-    }
+// Received orders are historical snapshots. They may be deleted to undo a
+// mistaken "Received" so the belt returns to the ordering list.
+match /orders/{orderId} {
+    allow read: if request.auth != null;
+    allow delete: if request.auth != null;
+    allow create: if request.auth != null
+    && request.resource.data.keys().hasOnly(['belt', 'size', 'quantity', 'students', 'receivedDate', 'status', 'setStockYes'])
+    && request.resource.data.belt is string
+    && request.resource.data.size is string
+    && request.resource.data.students is list
+    && request.resource.data.quantity is int
+    && request.resource.data.quantity > 0
+    && request.resource.data.quantity == request.resource.data.students.size()
+    && request.resource.data.receivedDate is string
+    && request.resource.data.receivedDate.matches('^[0-9]{4}-[0-9]{2}-[0-9]{2}$')
+    && request.resource.data.status == 'received'
+    && (!request.resource.data.keys().hasAny(['setStockYes']) || request.resource.data.setStockYes is bool);
+}
 
-    // Assigned loose belts await labelling; completed records stay in history.
-    match /labelTasks/{taskId} {
-      function validDetails() {
-        return request.resource.data.studentId is string
-          && request.resource.data.studentName is string
-          && request.resource.data.studentName.size() > 0
-          && request.resource.data.studentName.size() <= 120
-          && request.resource.data.belt is string
-          && request.resource.data.belt.size() > 0
-          && request.resource.data.belt.size() <= 80
-          && request.resource.data.size in ['1', '2', '3', '4', '5', '6', '7'];
-      }
-      allow read: if request.auth != null;
-      allow create: if request.auth != null
-        && request.resource.data.keys().hasOnly(['studentId', 'studentName', 'belt', 'size', 'status'])
-        && validDetails()
-        && request.resource.data.studentId is string
+// Assigned loose belts await labelling; completed records stay in history.
+match /labelTasks/{taskId} {
+    function validDetails() {
+    return request.resource.data.studentId is string
         && request.resource.data.studentName is string
+        && request.resource.data.studentName.size() > 0
+        && request.resource.data.studentName.size() <= 120
         && request.resource.data.belt is string
-        && request.resource.data.size in ['1', '2', '3', '4', '5', '6', '7']
-        && request.resource.data.status == 'pending';
-      allow update: if request.auth != null
-        && resource.data.status == 'pending'
-        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['status', 'completedDate', 'completedAt'])
-        && request.resource.data.status == 'completed'
-        && request.resource.data.completedDate is string
-        && request.resource.data.completedDate.matches('^[0-9]{4}-[0-9]{2}-[0-9]{2}$')
-        && request.resource.data.completedAt == request.time;
-      allow update: if request.auth != null
-        && resource.data.status == 'pending'
-        && request.resource.data.status == 'pending'
-        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['studentId', 'studentName', 'belt', 'size'])
-        && validDetails();
+        && request.resource.data.belt.size() > 0
+        && request.resource.data.belt.size() <= 80
+        && request.resource.data.size in ['1', '2', '3', '4', '5', '6', '7'];
     }
+    allow read: if request.auth != null;
+    allow create: if request.auth != null
+    && request.resource.data.keys().hasOnly(['studentId', 'studentName', 'belt', 'size', 'status'])
+    && validDetails()
+    && request.resource.data.studentId is string
+    && request.resource.data.studentName is string
+    && request.resource.data.belt is string
+    && request.resource.data.size in ['1', '2', '3', '4', '5', '6', '7']
+    && request.resource.data.status == 'pending';
+    allow update: if request.auth != null
+    && resource.data.status == 'pending'
+    && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['status', 'completedDate', 'completedAt'])
+    && request.resource.data.status == 'completed'
+    && request.resource.data.completedDate is string
+    && request.resource.data.completedDate.matches('^[0-9]{4}-[0-9]{2}-[0-9]{2}$')
+    && request.resource.data.completedAt == request.time;
+    allow update: if request.auth != null
+    && resource.data.status == 'pending'
+    && request.resource.data.status == 'pending'
+    && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['studentId', 'studentName', 'belt', 'size'])
+    && validDetails();
+}
 
-    // All other collections are closed until explicitly enabled.
-    match /{document=**} {
-      allow read, write: if false;
+// Gear records are independent of roster ranks and belt inventory.
+match /gearRecords/{recordId} {
+    function validText(field, limit) {
+    return request.resource.data[field] is string
+        && request.resource.data[field].size() <= limit;
     }
-  }
+    function validGear() {
+    return request.resource.data.keys().hasAll(['name', 'beltRank', 'beltSize', 'gear', 'promisedGear', 'conference', 'purchased', 'gifted', 'misc', 'version'])
+        && request.resource.data.keys().hasOnly(['name', 'beltRank', 'beltSize', 'gear', 'promisedGear', 'conference', 'purchased', 'gifted', 'misc', 'version'])
+        && validText('name', 120) && request.resource.data.name.size() > 0
+        && validText('beltRank', 80) && validText('beltSize', 20)
+        && validText('gear', 3000) && validText('promisedGear', 3000)
+        && validText('conference', 120) && validText('misc', 3000)
+        && request.resource.data.purchased in ['', 'TRUE', 'FALSE']
+        && request.resource.data.gifted in ['', 'TRUE', 'FALSE']
+        && request.resource.data.version is int;
+    }
+    allow read: if request.auth != null;
+    allow create: if request.auth != null && validGear() && request.resource.data.version == 1;
+    allow update: if request.auth != null && validGear()
+    && request.resource.data.version == resource.data.version + 1;
+}
+
+match /gearImports/initial-v1 {
+    allow read: if request.auth != null;
+    allow create: if request.auth != null
+    && request.resource.data.keys().hasOnly(['imported'])
+    && request.resource.data.imported == true;
+}
+
+// All other collections are closed until explicitly enabled.
+match /{document=**} {
+    allow read, write: if false;
+}
+}
 }

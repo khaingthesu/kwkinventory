@@ -19,7 +19,7 @@ function validateStudent(students, student, excludedId) {
   const enteredProgram = student.program.trim().replace(/\s+/g, ' ')
   const program = students.find((entry) => entry.program.toLowerCase() === enteredProgram.toLowerCase())?.program || enteredProgram
   let currentBelt = (student.currentBelt || '').trim().replace(/\s+/g, ' ')
-  if (getProgramGroup(program) !== 'Existing programs') {
+  if (getProgramGroup(program) !== 'Basic+BBC') {
     const normalize = (value) => value.toLowerCase().replace(/\bbelt\b/g, '').replace(/\s+/g, '')
     const level = getBeltLevels(program).find((belt) => normalize(belt.label) === normalize(currentBelt || 'White'))
     if (!level) throw new Error('Choose a belt from this program’s rank sequence.')

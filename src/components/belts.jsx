@@ -11,7 +11,7 @@ const { students, saveNextBeltStock, resetAllBeltStock, updateStudent, removeStu
 const [confirmReset, setConfirmReset] = useState(false)
 const [resetting, setResetting] = useState(false)
 const [resetError, setResetError] = useState('')
-const [programGroup, setProgramGroup] = useState('Existing programs')
+const [programGroup, setProgramGroup] = useState('Basic+BBC')
 const [search, setSearch] = useState('')
 const [stockFilter, setStockFilter] = useState('all')
 const [saving, setSaving] = useState({})

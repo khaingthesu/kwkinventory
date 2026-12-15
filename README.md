@@ -57,3 +57,24 @@ The React Compiler is not enabled on this template because of its impact on dev 
 ## Expanding the ESLint configuration
 
 If you are developing a production application, we recommend using TypeScript with type-aware lint rules enabled. Check out the [TS template](https://github.com/vitejs/vite/tree/main/packages/create-vite/template-react-ts) for information on how to integrate TypeScript and [`typescript-eslint`](https://typescript-eslint.io) in your project.
+
+## Gear log
+
+`/gear-log` stores independent records in `gearRecords`, with no synchronization
+with belt ranks, stock, orders, or promotions. On first use, the 316 rows from the
+provided sheet are imported atomically from `src/data/gearLog.json`. Blank names
+on continuation rows inherit the preceding name; notes and blank/TRUE/FALSE flags
+are preserved. Similar names are not merged. Missing belt ranks and sizes stay
+blank. The `gearImports/initial-v1` marker prevents reimporting or overwriting edits.
+
+The Students page collects student and gear details in one form. Clicking Save
+atomically saves the roster entry and a sign-up gear record with a snapshot of
+the saved name, rank, and size. Nothing is written while filling in the form.
+Rank and size remain hidden in Gear log and are managed on the Belts page.
+The gear table and form also omit Purchased and Gifted; existing stored values are preserved.
+Leaving an unsaved student form offers Save, Ignore, or Keep editing. Saving must
+succeed before navigation continues. Refreshing or closing the tab uses the browser's
+native unsaved-changes warning.
+Gear records can also be added and edited in Gear log.
+Concurrent edits to the same record are rejected with a request to reopen it.
+Publish `firebase.rules` before using Gear log, including its first import.

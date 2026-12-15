@@ -1,13 +1,15 @@
 import { onAuthStateChanged, signOut } from 'firebase/auth'
-import { useEffect, useState } from 'react'
+import { useCallback, useEffect, useRef, useState } from 'react'
 import { Alert, Container, Nav, Navbar } from 'react-bootstrap'
-import { BrowserRouter, Link, NavLink, Navigate, Route, Routes } from 'react-router-dom'
+import { Link, NavLink, Navigate, Route, Routes } from 'react-router-dom'
+import { UnsavedChangesContext } from './lib/unsavedChangesContext.js'
 import { auth } from '../firebase.js'
 import './App.css'
 import Belts from './components/belts.jsx'
+import GearLog from './components/GearLog.jsx'
 import Gi from './components/Gi.jsx'
-import LabelBelts from './components/LabelBelts.jsx'
 import InventoryLayout from './components/InventoryLayout.jsx'
+import LabelBelts from './components/LabelBelts.jsx'
 import OrderingList from './components/OrderingList.jsx'
 import SignIn from './components/SignIn.jsx'
 import Students from './components/Students.jsx'
@@ -18,6 +20,8 @@ function App() {
   const [authLoading, setAuthLoading] = useState(true)
   const [authError, setAuthError] = useState('')
   const [signingOut, setSigningOut] = useState(false)
+  const leaveGuard = useRef(null)
+  const registerLeaveGuard = useCallback((guard) => { leaveGuard.current = guard }, [])
 
   useEffect(() => onAuthStateChanged(auth, (currentUser) => {
     setUser(currentUser)
@@ -42,7 +46,7 @@ function App() {
   }
 
   return (
-    <BrowserRouter>
+    <UnsavedChangesContext.Provider value={registerLeaveGuard}>
       <Navbar expand="lg" collapseOnSelect className="app-navbar">
         <Container>
           <Navbar.Brand as={Link} to="/" className="d-flex flex-column">
@@ -57,9 +61,13 @@ function App() {
                 <Nav.Link as={NavLink} eventKey="/students" to="/students">Students</Nav.Link>
                 <Nav.Link as={NavLink} eventKey="/unlabelled" to="/unlabelled">Unlabelled belt</Nav.Link>
                 <Nav.Link as={NavLink} eventKey="/to-label" to="/to-label">To label name &amp; put in girls room</Nav.Link>
-                <Nav.Link as={NavLink} eventKey="/gi" to="/gi">GI</Nav.Link>
+                <Nav.Link as={NavLink} eventKey="/gi" to="/gi">Gi Log</Nav.Link>
+                <Nav.Link as={NavLink} eventKey="/gear-log" to="/gear-log">Gear log</Nav.Link>
                 <Nav.Link as={NavLink} eventKey="/ordering" to="/ordering">Ordering List</Nav.Link>
-                <Nav.Link as="button" type="button" onClick={handleSignOut} disabled={signingOut}>
+                <Nav.Link as="button" type="button" onClick={() => {
+                  if (leaveGuard.current) leaveGuard.current(handleSignOut)
+                  else handleSignOut()
+                }} disabled={signingOut}>
                   {signingOut ? 'Signing out…' : 'Sign out'}
                 </Nav.Link>
               </Nav>
@@ -72,6 +80,7 @@ function App() {
         {authLoading ? <p role="status">Loading your session…</p> : (
           <Routes>
             <Route path="/signin" element={user ? <Navigate to="/" replace /> : <SignIn />} />
+            <Route path="/gear-log" element={user ? <GearLog key={user.uid} /> : <Navigate to="/signin" replace />} />
             <Route element={user ? <InventoryLayout key={user.uid} /> : <Navigate to="/signin" replace />}>
               <Route path="/" element={<Belts />} />
               <Route path="/belts" element={<Navigate to="/" replace />} />
@@ -86,7 +95,7 @@ function App() {
           </Routes>
         )}
       </Container>
-    </BrowserRouter>
+    </UnsavedChangesContext.Provider>
   )
 }
 

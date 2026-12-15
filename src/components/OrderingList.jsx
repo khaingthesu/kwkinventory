@@ -1,12 +1,12 @@
 import { useState } from 'react'
 import { Alert, Badge, Button, Form, ListGroup, Modal, Tab, Table, Tabs } from 'react-bootstrap'
 import { Link, useOutletContext } from 'react-router-dom'
+import { getProgramGroup } from '../data/belts.js'
 import { inventoryBelts, inventorySizes } from '../data/unlabelledBelts.js'
 import { buildOrderingList, buildPostponedList, formatOrderEmail } from '../lib/ordering.js'
 import BeltBadge from './BeltBadge.jsx'
-import ProgramTabs from './ProgramTabs.jsx'
-import { getProgramGroup } from '../data/belts.js'
 import OrderHistory from './OrderHistory.jsx'
+import ProgramTabs from './ProgramTabs.jsx'
 
 // A belt+size can go to loose stock only if the Unlabelled tab tracks it.
 function stockable(belt, size) {
@@ -15,7 +15,7 @@ return inventoryBelts.includes(belt) && inventorySizes.includes(Number(size))
 
 function OrderingList() {
 const { students, receiveBelt, stockReceivedBelt, undoReceived, postponeOrder, releaseOrder } = useOutletContext()
-const [programGroup, setProgramGroup] = useState('Existing programs')
+const [programGroup, setProgramGroup] = useState('Basic+BBC')
 const [busy, setBusy] = useState(false)
 const [error, setError] = useState('')
 const [notice, setNotice] = useState('')

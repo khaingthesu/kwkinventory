@@ -37,7 +37,7 @@ test('orders stay separate by program and receiving updates only the chosen stud
   }
   const orders = buildOrderingList(roster)
   assert.equal(orders.length, 3)
-  assert.equal(orders.find((order) => order.program === 'Existing programs').belt, 'White/Blue Belt (11th Kyu)')
+  assert.equal(orders.find((order) => order.program === 'Basic+BBC').belt, 'White/Blue Belt (11th Kyu)')
   const receipt = receiveBeltForStudent(roster, 'White/Yellow Belt', '2', '0', '2026-12-12')
   assert.equal(receipt.students[0].nextBeltStock.value, 'yes')
   assert.equal(receipt.students[1].nextBeltStock.value, 'no')

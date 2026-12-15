@@ -32,11 +32,11 @@ export const juniorBeltLevels = [
 ]
 
 export function getProgramGroup(program = '') {
-  return separatePrograms.find((name) => name.toLowerCase() === program.trim().toLowerCase()) || 'Existing programs'
+  return separatePrograms.find((name) => name.toLowerCase() === program.trim().toLowerCase()) || 'Basic+BBC'
 }
 
 export function getBeltLevels(program) {
-  return getProgramGroup(program) === 'Existing programs' ? beltLevels : juniorBeltLevels
+  return getProgramGroup(program) === 'Basic+BBC' ? beltLevels : juniorBeltLevels
 }
 
 function normalizeBelt(value) {

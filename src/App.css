@@ -207,3 +207,14 @@ html, body { max-width: 100%; overflow-x: hidden; }
 .belt-filters .stock-filter { flex: 0 0 160px; }
 .belt-filters .stock-filter .form-select { border-radius: 10px; padding: 12px 14px; border-color: #b8cce7; }
 @media (max-width: 575px) { .belt-filters .stock-filter { flex: 1 1 100%; } }
+.gear-table-scroll { overflow: auto; max-height: 72vh; border: 1px solid #b8cce7; border-radius: 10px; }
+.gear-log-table { min-width: 1000px; width: 100%; table-layout: fixed; margin: 0; }
+.gear-log-table th, .gear-log-table td { padding: 14px 12px; white-space: pre-wrap; overflow-wrap: anywhere; vertical-align: top; line-height: 1.5; }
+.gear-log-table thead th { position: sticky; top: 0; z-index: 1; background: #e3edf9; color: #16345b; font-size: .8rem; letter-spacing: .03em; box-shadow: 0 1px 0 #b8cce7; }
+.gear-log-table tbody { --bs-table-bg: #fff; }
+.gear-log-table tbody:nth-of-type(even) { --bs-table-bg: #f4f8fd; }
+.gear-log-table tbody + tbody { border-top: 2px solid #b8cce7; }
+.gear-log-table .gear-student-cell { font-weight: 600; }
+.gear-log-table .gear-conference-cell { font-weight: 500; font-size: .85rem; }
+.gear-items { margin: 0; padding-left: 17px; }
+.gear-items li + li { margin-top: 4px; }

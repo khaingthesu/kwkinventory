@@ -9,6 +9,7 @@ import { buildInventory, initialInventory, inventoryBelts, inventorySizes } from
 import { receiveBeltForStudent, undoReceivedRecord } from '../lib/ordering.js'
 import { changePromotion } from '../lib/promotions.js'
 import { createLabelTask } from '../lib/labelling.js'
+import { studentSignupGearRecord, validateGearRecord } from '../lib/gearLog.js'
 import { addStudentToRoster, clearPostpone, resetBeltStockMarks, setPostpone, sortStudents, updateNextBeltStock, updateStudentInRoster } from '../lib/roster.js'
 
 const rosterRef = doc(db, 'rosters', 'main')
@@ -69,13 +70,17 @@ connect()
 return () => { active = false; unsubscribe(); unsubscribeInventory() }
 }, [attempt])
 
-async function addStudent(name, program, currentBelt, beltSize) {
+async function addStudent(name, program, currentBelt, beltSize, gearDetails = {}) {
 const id = crypto.randomUUID()
-await runTransaction(db, async (transaction) => {
+return runTransaction(db, async (transaction) => {
     const snapshot = await transaction.get(rosterRef)
     if (!snapshot.exists()) throw new Error('The roster is unavailable. Reload and try again.')
     const updated = addStudentToRoster(snapshot.data().students, { id, name, program, currentBelt, beltSize })
+    const student = updated.find((entry) => entry.id === id)
+    const gearRecord = studentSignupGearRecord(student, gearDetails)
     transaction.update(rosterRef, { students: updated })
+    transaction.set(doc(db, 'gearRecords', gearRecord.id), { ...validateGearRecord(gearRecord), version: gearRecord.version })
+    return { student, gearRecord }
 })
 }
 
