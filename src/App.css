@@ -140,6 +140,21 @@ html, body { max-width: 100%; overflow-x: hidden; }
   .students-panel { padding: 20px 16px; border-radius: 18px; }
   .students-table > :not(caption) > * > * { padding: 12px 10px; }
   .belt-swatch { width: 56px; height: 16px; }
+
+  /* Keep every belt column available while names stay visible during swipes. */
+  .belts-table { min-width: 1050px; }
+  .belts-table > :not(caption) > * > th:first-child {
+    position: sticky;
+    left: 0;
+    z-index: 1;
+    width: 140px;
+    min-width: 140px;
+    max-width: 140px;
+    overflow-wrap: anywhere;
+    background-color: #f4f8fd;
+    border-right: 2px solid #d5e2f2;
+  }
+  .belts-table thead th:first-child { z-index: 2; }
 }
 
 /* Phones */
@@ -184,10 +199,6 @@ html, body { max-width: 100%; overflow-x: hidden; }
   /* Modals: use the full width with small margins. */
   .modal-dialog { margin: 12px; }
 
-  /* Belts page on phones: show only Student + In stock (Yes/No) so the roster
-     fits the screen and can be checked off alongside the full table on a laptop.
-     The other columns are hidden, not removed, so the desktop view is unchanged. */
-  .mobile-hide { display: none !important; }
   .students-table { font-size: 1rem; }
   .students-table > :not(caption) > * > * { padding: 14px 10px; }
   .stock-checks { gap: 22px; font-size: 1.05rem; }
